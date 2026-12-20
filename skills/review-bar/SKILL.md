@@ -49,7 +49,8 @@ before you read the diff.
   user shown every edge stops reading them.
 - **Fit**: the repository's `AGENTS.md` or `CLAUDE.md` and the brief's
   review skills hold. A change outside the scope is a finding, even a good
-  one; an id in the code is a finding; a document the diff makes
+  one; an id in the code is a finding, and a comment that restates the
+  code a minor one; a document the diff makes
   untrue is a finding.
 - **Correctness and safety**: the empty, null, concurrent and encoding
   cases, error paths, a silent catch; a secret in code or logs, injection,

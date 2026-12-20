@@ -57,8 +57,11 @@ another command reported as that check.
 
 Nothing you write into the code says where it came from: no slug, task id,
 finding, change folder or work item, in source, a comment or a test's name.
-It points into records the code's next reader does not have. A comment
-says why the line is so in words that stand without the change, and a test
+It points into records the code's next reader does not have. Beyond what
+the repository's own rules demand, a comment is written only where the
+code cannot show what it does or why, or to
+warn of a trap: one that restates the code is a second copy that drifts.
+It says why in words that stand without the change, and a test
 is named for the behaviour it shows. The records under `docs/changes/` are
 not code.
 
