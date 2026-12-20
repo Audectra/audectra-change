@@ -25,7 +25,10 @@ before you read the diff.
    `audectra-change:evidence-bar`. A failure the handoff reports is read,
    not run again.
 3. Read each test against its statement: one that would pass with the
-   behaviour missing is a major finding. On a bug, a handoff that does not
+   behaviour missing is a major finding. Short of that, a test that
+   checks a mock's call that is not the behaviour, a trivial member or a
+   framework's own behaviour is a minor finding.
+   On a bug, a handoff that does not
    show the test failing on the unfixed code is a major finding.
 4. Read the diff, tests first.
 

@@ -39,6 +39,15 @@ only where it catches a defect nothing else would. A test of the
 repository's that you weaken or delete is one `task.md`'s `retires` names,
 or it is a deviation.
 
+A test asserts on what the code returns, stores, prints or sends, through
+the interface its callers use, so a refactoring that keeps the behaviour
+leaves it green. It checks a call on a mock only where the call is the
+behaviour, a mail sent or nothing saved. Unless the repository's own rules
+demand it, it never tests a trivial member or a framework's or a
+library's own behaviour. A test beyond the statements sits at the
+cheapest level that proves the behaviour, and a further input is a
+further case only for a different rule or boundary.
+
 Before the handoff, the done rule in `plan.md` passes in the worktree after
 the brief's setup. A check the repository's own harness cannot run is fixed
 in a commit of its own and reported as a deviation, never replaced by
