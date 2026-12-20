@@ -1,0 +1,13 @@
+{
+  "name": "audectra-change",
+  "version": "0.1.0",
+  "description": "Takes one engineering change from a sentence to a reviewed branch in one session: shape, plan, build, close. An engine drives what is mechanical, skills hold only judgement and the user only decisions. Every hand-over is a written file, and a fresh reviewer reruns each task's proofs before it is merged.",
+  "license": "MIT",
+  "author": {
+    "name": "Audectra",
+    "url": "https://github.com/Audectra"
+  },
+  "homepage": "https://github.com/Audectra/audectra-change",
+  "repository": "https://github.com/Audectra/audectra-change",
+  "keywords": ["workflow", "spec-driven", "traceability", "planning", "code-review", "sub-agents"]
+}

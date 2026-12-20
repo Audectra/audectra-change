@@ -1,0 +1,368 @@
+import shutil
+
+from helpers import RepositoryCase, commit_all, git, head_commit, update_file
+
+FIX_CAUSE = r"the integration review .*review-1\.md asks for changes$"
+
+
+class NextAfterTasksCase(RepositoryCase):
+
+    def setUp(self):
+        super().setUp()
+        self.change = self.new_change()
+
+    def integration_head(self):
+        return head_commit(self.repository / ".worktrees" / "integration")
+
+    def lines_like(self, result, prefix):
+        return [line for line in result.lines if line.startswith(prefix)]
+
+    def assert_all_match(self, lines, pattern):
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertRegex(line, pattern)
+
+    def complete_task(self, task, round=1):
+        """One task through its implementer, its reviewer's approval and its
+        merge; returns what the last next printed."""
+        self.implement(self.change, task)
+        self.engine("next", task)
+        self.review(self.change, task, round, "approve")
+        return self.engine("next", task)
+
+    def integration_review(self, verdict):
+        """The integration review's reviewer, in its detached worktree."""
+        self.review(self.change, "integration", 1, verdict)
+        return self.engine("next", "integration")
+
+    def set_one_task(self):
+        folder = self.change.folder
+        update_file(folder, "plan.md", r"- size\n", "")
+        shutil.rmtree(folder / "tasks" / "size")
+        update_file(folder, "tasks/csv/task.md", r"statements: \[export-csv\]", "statements: [export-csv, export-size]")
+        commit_all(self.repository, "one task")
+
+    def start_fixup(self):
+        """Both tasks merged, the done rule run and the integration review
+        asking for changes: returns what next printed as the fix-up started."""
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        return self.integration_review("changes")
+
+    def integration_cut_off_twice(self):
+        """Both tasks merged, the done rule run, and the integration review
+        cut off twice, which holds it for the cap."""
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.engine("next", "--resume")
+        return self.engine("next", "--resume")
+
+    def start_red_done_rule(self):
+        """One task, merged, and a done rule that stays red, run once."""
+        self.set_one_task()
+        update_file(self.change.folder, "plan.md", r"\| check \| exit 0 \|", "| check | exit 4 |")
+        commit_all(self.repository, "a red done rule")
+        self.engine_ok("log", "gate", "gate=plan")
+        self.engine("next")
+        self.complete_task("csv")
+        self.engine("done")
+
+    def fixup_to_cap(self):
+        """The red done rule's fix-up through three rounds whose reviews ask
+        for changes, held for the cap."""
+        self.start_red_done_rule()
+        self.engine("next")
+        for round in range(1, 4):
+            self.implement(self.change, "fixup", f"# fix-up round {round}")
+            self.engine("next", "fixup")
+            self.review(self.change, "fixup", round, "changes")
+            self.engine("next", "fixup")
+
+    def stop_fixup(self):
+        self.fixup_to_cap()
+        self.engine_ok("log", "gate", "gate=cap", "task=fixup", "choice=stop")
+
+
+class NextAfterTwoTasksTests(NextAfterTasksCase):
+
+    def setUp(self):
+        super().setUp()
+        self.engine_ok("log", "gate", "gate=plan")
+        self.engine("next")
+        self.complete_task("csv")
+
+    def test_next_last_task_merged_asks_for_the_done_rule(self):
+        # Arrange
+        self.implement(self.change, "size")
+        self.engine("next", "size")
+        self.review(self.change, "size", 1, "approve")
+
+        # Act
+        result = self.engine("next", "size")
+
+        # Assert
+        self.assertEqual(result.lines, ["merged size", "run done"])
+        self.assertEqual(result.code, 0)
+
+    def test_next_done_passed_starts_the_integration_review_on_the_change_branch(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        tip = head_commit(self.repository)
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:reviewer integration round 1")
+        self.assertIn(f"  review: the change branch at commit {tip}, every task together; rerun every proof",
+                      result.lines)
+        self.assertEqual(self.integration_head(), tip)
+
+    def test_next_integration_worktree_left_over_is_made_fresh_at_the_tip(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        first = git(self.repository, "rev-list", "--max-parents=0", "HEAD").split("\n")[0]
+        git(self.repository, "worktree", "add", "-q", "--detach",
+            str(self.repository / ".worktrees" / "integration"), first)
+        tip = head_commit(self.repository)
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertIn(f"  review: the change branch at commit {tip}, every task together; rerun every proof",
+                      result.lines)
+        self.assertEqual(self.integration_head(), tip)
+
+    def test_next_integration_approves_finishes_and_asks_the_last_question(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+
+        # Act
+        result = self.integration_review("approve")
+
+        # Assert
+        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(self.events(self.change)[-1], "finished -")
+        self.assertFalse((self.repository / ".worktrees" / "integration").exists())
+        self.assertTrue((self.change.folder / "tasks" / "integration" / "review-1.md").exists())
+
+    def test_next_integration_asks_for_changes_starts_a_fixup_on_the_high_tier(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+
+        # Act
+        result = self.integration_review("changes")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 1")
+        self.assert_all_match(self.lines_like(result, "  fix: "), FIX_CAUSE)
+
+    def test_next_fixup_review_asks_for_changes_starts_a_rework_that_keeps_the_cause(self):
+        # Arrange
+        self.start_fixup()
+        self.implement(self.change, "fixup")
+        self.engine("next", "fixup")
+        self.review(self.change, "fixup", 1, "changes")
+
+        # Act
+        result = self.engine("next", "fixup")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 2")
+        self.assert_all_match(self.lines_like(result, "  fix: "), FIX_CAUSE)
+        self.assertTrue(self.lines_like(result, "  rework: "))
+
+    def test_next_resume_cut_off_fixup_implementer_restarts_with_its_cause(self):
+        # Arrange
+        self.start_fixup()
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertEqual(result.lines[1], "start audectra-change:senior-implementer fixup round 1")
+        self.assert_all_match(self.lines_like(result, "  fix: "), FIX_CAUSE)
+
+    def test_next_fixup_line_during_a_cycle_opens_the_next_cycle(self):
+        # Arrange
+        self.start_fixup()
+        self.engine_ok("log", "fixup", "what=the size line rounds down")
+        self.complete_task("fixup")
+        self.engine("done")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 2")
+        self.assertEqual(self.lines_like(result, "  fix: "), ["  fix: the session's finding: the size line rounds down"])
+
+    def test_next_fixup_merged_runs_the_done_rule_again_and_not_the_integration_review(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("changes")
+        merged = self.complete_task("fixup")
+        self.engine("done")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(merged.lines, ["merged fixup", "run done"])
+        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(self.events(self.change).count("run integration"), 1)
+
+    def test_next_called_again_after_finished_logs_finished_once(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("approve")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(self.events(self.change).count("finished -"), 1)
+
+    def test_next_fixup_line_after_finished_reopens_the_build(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("approve")
+        self.engine_ok("log", "fixup", "what=the size line reads 0 KB for small files")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 1")
+        self.assertIn("  fix: the session's finding: the size line reads 0 KB for small files", result.lines)
+
+    def test_next_resume_cut_off_integration_review_restarts_it_at_its_commit(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        reviewed = self.integration_head()
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertEqual(result.lines[1], "start audectra-change:reviewer integration round 1")
+        self.assertEqual(self.events(self.change)[-2:], ["restart integration", "run integration"])
+        self.assertEqual(self.integration_head(), reviewed)
+
+    def test_next_resume_integration_cut_off_twice_holds_it_for_the_cap(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.engine("next", "--resume")
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertEqual(result.lines, [
+            "hold integration: round 1 of the reviewer was cut off twice",
+            "  ask with digest cap integration: round starts it again, counted; stop skips it",
+        ])
+        self.assertEqual(self.engine("digest", "cap", "integration").lines[0],
+                         "task integration: 1 counted rounds, 1 restarts")
+        self.assertIn("worktrees left behind: none", self.engine("status").lines)
+
+    def test_next_integration_cap_round_starts_the_review_again_counted(self):
+        # Arrange
+        self.integration_cut_off_twice()
+        reviewed = self.integration_head()
+        self.engine_ok("log", "gate", "gate=cap", "task=integration", "choice=round")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:reviewer integration round 2")
+        self.assertEqual(self.integration_head(), reviewed)
+
+    def test_next_integration_cap_stop_skips_the_review(self):
+        # Arrange
+        self.integration_cut_off_twice()
+        self.engine_ok("log", "gate", "gate=cap", "task=integration", "choice=stop")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines, ["ask last"])
+
+
+class NextAfterOneTaskTests(NextAfterTasksCase):
+
+    def test_next_done_rule_fails_starts_a_fixup_naming_the_failing_command(self):
+        # Arrange
+        self.start_red_done_rule()
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:implementer fixup round 1")
+        self.assertIn("  fix: the done rule failed: check-1 exit 4 exited 4", result.lines)
+        self.assertNotIn("run integration", self.events(self.change))
+
+    def test_digest_cap_fixup_at_its_cap_lists_the_causes_a_round_would_answer(self):
+        # Arrange
+        self.fixup_to_cap()
+
+        # Act
+        result = self.engine("digest", "cap", "fixup")
+
+        # Assert
+        self.assertIn("causes:", result.lines)
+        self.assertIn("  the done rule failed: check-1 exit 4 exited 4", result.lines)
+        self.assertEqual(result.lines[-1],
+                         "open findings: 1; first: major at src/fixup.ps1:1: It does nothing.; "
+                         "satisfied when it exports; causes: 1; first: the done rule failed: check-1 exit 4 exited 4")
+
+    def test_next_fixup_cap_answered_stop_finishes_with_the_causes_left_unanswered(self):
+        # Arrange
+        self.stop_fixup()
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(self.events(self.change)[-1], "finished -")
+        last = self.engine("digest", "last").lines
+        self.assertIn("fix-ups left unanswered:", last)
+        self.assertIn("  the done rule failed: check-1 exit 4 exited 4", last)
+        self.assertIn("done rule: failed (check-1=4)", last)
+
+    def test_next_fixup_line_after_a_stop_starts_no_cycle_and_is_left_unanswered(self):
+        # Arrange
+        self.stop_fixup()
+        self.engine("next")
+        self.engine_ok("log", "fixup", "what=the export drops the header")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines, ["ask last"])
+        self.assertIn("  the session's finding: the export drops the header", self.engine("digest", "last").lines)

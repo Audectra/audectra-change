@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs the engine in Python and passes every argument and the exit code
+# through. It is bash because a skill's load-time line runs in bash.
+# Only builtins run before Python is found, so a bare PATH still gets the
+# message below.
+source=${BASH_SOURCE[0]}
+here=${source%[/\\]*}
+[[ $here == "$source" ]] && here=.
+for python in python3 python; do
+    # Running it checks the version, and refuses the Windows Store's
+    # stand-in, which prints where to get Python and exits non-zero.
+    if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+        exec "$python" "$here/../engine/main.py" "$@"
+    fi
+done
+echo "audectra-change: the plugin needs Python 3.10 or later, and neither python3 nor python on the PATH is one" >&2
+exit 2
