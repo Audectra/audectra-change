@@ -35,7 +35,9 @@ error or another test.
 "Every caller", "all instances", "none left" and a count are claims about
 a corpus. Each names what was searched, for what, and whether mechanically,
 by a search that matched or did not, or by reading, a judgement that
-promises nothing about what was not noticed. A text search misses an alias
+promises nothing about what was not noticed. An absence is evidence only
+where the same search finds what it should: run it once on a case known
+to match, or say it was not. A text search misses an alias
 or a call through an interface; where a symbol index was used instead, say
 so. A count is stated only where it was run in this run; one carried from
 an earlier record is that record's.
