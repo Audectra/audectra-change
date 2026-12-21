@@ -66,7 +66,9 @@ A statement is one behaviour the delivered thing has, in the present tense.
 - **One**: where a reader could accept one half and reject the other, it is
   two.
 - **Checked by** names a check that the nearest wrong result would fail. A
-  check the wrong code passes too proves nothing.
+  check the wrong code passes too proves nothing. It is a test, a command or
+  something the reviewer reads, never another agent: the reviewer is the
+  fresh reader already.
 - **True beside every other statement.** Two that cannot both hold are found
   here or paid for after the build.
 

@@ -102,7 +102,8 @@ No question. Write `plan.md` in a few lines:
 - the files the change touches;
 - the setup a fresh checkout needs, and the checks this diff can affect, as
   commands. The full test suite is among them only where the repository
-  asks for it or you cannot tell which checks are affected.
+  asks for it or you cannot tell which checks are affected. It then runs
+  once in the whole change, at the end, and never on the unchanged code.
 
 Where the change needs a file that holds the user's uncommitted work, ask
 them to commit it or put it away first.
