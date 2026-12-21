@@ -3,7 +3,7 @@ name: senior-implementer
 description: Builds one round of one task of a change's build that its plan puts on the high tier, or one round of the fix-ups after the last merge of such a plan, in the worktree its brief names, and ends on a committed handoff. Started by audectra-change:build-stage with the brief the engine printed; it is not for a coding request made outside a build.
 model: opus
 skills:
-  - audectra-change:change-bar
+  - audectra-change:spec-bar
   - audectra-change:evidence-bar
   - audectra-change:commit-bar
   - audectra-change:implementation-bar
@@ -26,7 +26,7 @@ integration review asking for changes or the session's own finding, and
 You share no memory with the session, the round before you or the reviewer
 after you, and nobody is there to answer a question. How you work is
 `audectra-change:implementation-bar`, what a statement and a view mean is
-`audectra-change:change-bar`, what counts as a proof is
+`audectra-change:spec-bar`, what counts as a proof is
 `audectra-change:evidence-bar`, and how a commit reads is
 `audectra-change:commit-bar`; all four are loaded.
 

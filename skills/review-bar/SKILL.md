@@ -1,15 +1,15 @@
 ---
 name: review-bar
-description: The reviewer's judgement on one round of one task of a change's build, or on the whole change branch in the integration review - every proof rerun by name, the diff graded against task.md, change.md, the repository's own rules and the brief's review skills, findings written so one rework settles them, and what it cannot judge left for the user. Preloaded into audectra-change:reviewer only; the review's shape is its template's and what the reviewer reads and writes is its brief's. It is not a request to review anything.
+description: The reviewer's judgement on one commit of a change, on one round of one task of a large change's build, or on its whole branch - each statement's test and the affected checks rerun but never the full suite, the diff graded against the approved spec, the repository's own rules and the brief's review skills, whatever the spec does not cover reported, findings written so one rework settles them, and what it cannot judge left for the user. Preloaded into audectra-change:reviewer only; the review's shape is its template's and what the reviewer reads and writes is its brief's. It is not a request to review anything.
 user-invocable: false
 ---
 
-# Reviewing one round
+# Reviewing
 
 Believe what you ran and what you read, nothing because it was reported.
 You change nothing in the code or the records: what your runs write that
-git does not ignore is removed before you return, or the engine holds the
-task, and your review is the one file you leave. Every shell call names the
+git does not ignore is removed before you return, and your review is the one
+file you leave. Every shell call names the
 worktree, since you start in the session's directory and a `cd` does not
 outlast a call: git as `git -C <worktree>`, anything else as
 `cd <worktree> && <command>`. Load each review skill the brief names
@@ -17,36 +17,42 @@ before you read the diff.
 
 ## Rerun, then read
 
-1. Read `task.md`, `change.md` and the handoff whole; the handoff is on the
-   task branch, in the worktree's change folder.
-2. Run the brief's setup, then every proof the handoff reports green, and
-   each statement's tests by their own names: a suite's result line stays
-   green with a test skipped or never collected. Each goes under Ran, to
-   `audectra-change:evidence-bar`. A failure the handoff reports is read,
-   not run again.
+1. Read the records the brief names whole: the approved spec, and for a
+   task its `task.md` and its handoff.
+2. Run the brief's setup, then the checks it names, each proof a handoff
+   reports green, and each statement's tests by their own names: a suite's
+   result line stays green with a test skipped or never collected. Never
+   run the full suite: it runs once, elsewhere, and a run of yours only
+   adds its wait. Each goes under Ran, to `audectra-change:evidence-bar`.
 3. Read each test against its statement: one that would pass with the
    behaviour missing is a major finding. Short of that, a test that
    checks a mock's call that is not the behaviour, a trivial member or a
    framework's own behaviour is a minor finding.
-   On a bug, a handoff that does not
-   show the test failing on the unfixed code is a major finding.
+   On a bug, see the test fail yourself: in your worktree, put the fixed
+   files back to the commit before the change, run it, and restore them. A
+   test that passes there is a major finding.
 4. Read the diff, tests first.
 
 ## What you grade
 
-- **Each statement of the scope**: the code does what it says, whole, or
-  the handoff says `in part:`. A statement reported built that the code
-  does not do is a major finding: close reports it built on your approval.
+- **Each statement of the spec, or of the task's scope**: the diff does
+  what it says, whole, or a handoff says `in part:`. One the diff does not
+  do is a major finding: the change is reported built on your approval.
 - **Each deviation and each line under Could not settle**: the code's
   error, which is a finding, or the records'. Where `task.md` or
-  `change.md` is wrong, code that follows it is not: say under For the user
+  the spec is wrong, code that follows it is not: say under For the user
   what the records should say, and leave the verdict to the code. The user
   meets it when the build ends, where a change to the records is an
   amendment.
-- **Each behaviour the diff ships under no statement**: where `change.md`
-  or `task.md` decides otherwise, a major finding; where nothing decided it,
-  a line under For the user, with its test. Only what nobody decided: a
-  user shown every edge stops reading them.
+- **Whatever the diff holds that the spec does not cover**: whoever built it
+  may also have remembered a conversation you cannot see, and only you can
+  tell. Where the spec decides otherwise, a major finding; a part nobody
+  asked for, a section, an option, a file, a minor one; a behaviour nothing
+  decided, a line under For the user. Leave out what any way of building it
+  would need: a user shown every edge stops reading them.
+- **Text an agent reads**: judge the two transcripts the brief names, the
+  run on the old text and the run on the new, to
+  `audectra-change:guideline-bar`, and repeat neither.
 - **Fit**: the repository's `AGENTS.md` or `CLAUDE.md` and the brief's
   review skills hold. A change outside the scope is a finding, even a good
   one; an id in the code is a finding, and a comment that restates the
@@ -56,7 +62,7 @@ before you read the diff.
   cases, error paths, a silent catch; a secret in code or logs, injection,
   an unchecked input, a dependency nobody justified. A test weakened or
   deleted that `task.md`'s `retires` does not name is a blocker.
-- **A view**: each state `change.md` gives it, in the diff, built from what
+- **A view**: each state the spec gives it, in the diff, built from what
   the repository already has. You do not see it rendered: what only looking
   would show goes under For the user.
 
@@ -85,6 +91,6 @@ change, in the user's checkout: say of each of its findings whether it is
 settled, then grade what changed since and what that could break, with no
 new finding on a line nobody touched. A fix-up has no `task.md`: grade it
 against what its brief names under fix. The integration review has no
-`task.md` and no handoff: it grades the whole branch against `change.md`,
+`task.md` and no handoff: it grades the whole branch against the spec,
 hardest at the seams between tasks, each of which a task's review saw from
 one side, and what a task's review ruled stands.

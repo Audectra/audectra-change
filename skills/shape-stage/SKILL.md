@@ -12,7 +12,7 @@ that says what the change is for and what the system looks like with it
 in. Every later run works from that file and never from this
 conversation: what the user said and the file does not hold is lost.
 
-Load `audectra-change:change-bar` before you write the file, and
+Load `audectra-change:spec-bar` before you write the file, and
 `audectra-change:guideline-bar` too where the change writes text an agent
 reads; `audectra-change:commit-bar` before the first commit; ask as
 `audectra-change:open` says. Run `audectra-change status` for the change's
@@ -83,7 +83,7 @@ run `audectra-change digest design`, ask, and on a yes
 ## Views, statements, decisions
 
 Move each gap the bar makes a statement from Gaps to Statements, and write
-the rest to `audectra-change:change-bar`. Then sweep the whole draft against
+the rest to `audectra-change:spec-bar`. Then sweep the whole draft against
 it part by part, as the critic will; a gap that shows only now is settled
 the same way.
 

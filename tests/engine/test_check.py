@@ -509,13 +509,17 @@ TEMPLATE_FILLS = {
     ]),
 }
 
+# The engine reads neither: only the session and the agents do.
+UNCHECKED_TEMPLATES = ("result.md", "spec.md")
+
 STATEMENTS_TABLE = "| Slug | Behaviour | Checked by |\n|---|---|---|\n"
 
 
 class TemplateTests(SampleCase):
 
     def templates(self):
-        return sorted(path.name for path in (PLUGIN_ROOT / "templates").glob("*.md"))
+        return sorted(path.name for path in (PLUGIN_ROOT / "templates").glob("*.md")
+                      if path.name not in UNCHECKED_TEMPLATES)
 
     def filled(self, name):
         """The template filled in, placed in a sample change; its record's

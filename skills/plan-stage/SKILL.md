@@ -8,7 +8,7 @@ allowed-tools: Bash(audectra-change *)
 # Plan
 
 You are the session. This stage settles, in files, what the build is held
-to, and writes no code. Load `audectra-change:change-bar`,
+to, and writes no code. Load `audectra-change:spec-bar`,
 `audectra-change:evidence-bar` and `audectra-change:commit-bar` before the
 first file, and `audectra-change:guideline-bar` where the change writes
 text an agent reads; ask as `audectra-change:open` says.

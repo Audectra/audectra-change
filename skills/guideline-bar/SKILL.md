@@ -1,6 +1,6 @@
 ---
 name: guideline-bar
-description: The bar on a change that writes a guideline, text an agent reads - a skill, an agent file, an AGENTS.md or a CLAUDE.md - what each rule in it holds, and how a statement about it is proven by fresh headless runs on the old text and on the new. Loaded by audectra-change:shape-stage and audectra-change:plan-stage where a change writes a guideline, named by the plan under its review skills so the implementers and audectra-change:reviewer load it from their brief, and held by audectra-change:close-stage when it words a rule for AGENTS.md. It is not a request to write or change a guideline.
+description: The bar on a change that writes a guideline, text an agent reads - a skill, an agent file, an AGENTS.md or a CLAUDE.md - what each rule in it holds, and how the change is proven as a whole by one realistic task run on the old text and on the new. Loaded by audectra-change:open where a change writes a guideline, named among a large change's review skills so the implementers and audectra-change:reviewer load it from their brief. It is not a request to write or change a guideline.
 user-invocable: false
 ---
 
@@ -15,9 +15,9 @@ they are silent.
 ## What it holds
 
 - **Each rule changes what its reader would do without it**, and gives its
-  reason where that isn't obvious. It may come from a failure, a decision,
-  a convention or a fact the reader cannot know. A rule the reader follows
-  anyway changes nothing and is still read on every load.
+  reason where that isn't obvious. It is written only for a failure seen in
+  a session, a decision of the user or a fact the reader cannot know. A rule
+  the reader follows anyway changes nothing and is still read on every load.
 - **Who reads it, and when, is settled first.** A skill's description is
   the only part always loaded, so it says when to load the skill and when
   not.
@@ -30,38 +30,35 @@ they are silent.
   customer, incident or count. Keep the mechanism and the magnitude; a
   case is a pointer the reader will try to resolve.
 - **Short.** A large part most readers skip goes in a file beside it.
-- **Its task is on the `high` tier**: a weaker model returns text that
+- **A large change puts it on the `high` tier**: a weaker model returns text that
   reads right and changes nothing, or makes a rule up.
 
 ## How it is proven
 
-A statement about a guideline is what its reader does, as
-`audectra-change:change-bar` says, and each is proven by runs of a fresh
-reader on the old text and on the new.
+The change is proven once, as a whole, by comparing what a fresh agent does
+with the old text and with the new on one realistic task.
 
-- **Checked by** names a prompt and what the reply, or a file the run
-  writes, then shows. The prompt gives the situation the rule is for, and
-  never the rule or the words the check looks for: a reply that repeats
-  the prompt passes falsely.
-- **A run** is `claude -p "<prompt>" --setting-sources project`, with
-  `--model` set to the model the reader runs on. It starts in a fresh
-  worktree, made with `git worktree add --detach <path> <commit>` at the
-  absolute path `<checkout>/.worktrees/proof-<n>`, a name the engine's own
-  worktrees never take, and removed after; delete `docs/changes/` in it
-  first, since the change folder tells the rule. A plugin's own text loads with
-  `--plugin-dir <worktree>`. Without `--setting-sources project` the
-  user's own instructions load too and can stop the run, and a folder
-  nobody trusted, outside the repository, loads no `AGENTS.md`.
-- **The old text first, by the session, before the plan's gate:** three
-  runs at the commit the change starts from, recorded among the plan's
-  facts. At most one may pass. Where more do, the reader does it already:
-  drop the statement or sharpen its prompt, while the user can still be
-  asked. On a bug, these runs are the failing proof the handoff cites.
-- **The new text by the implementer, and again by the reviewer:** three
-  runs at the task's commit, and all three pass, each with its prompt and
-  what it showed. The two counts stand in for the one test that fails
-  without the change.
-- **The reviewer reads each prompt for the rule's own words**; a prompt
-  that holds them is a major finding, since its runs prove nothing.
-- **What no run can show**, such as a question to the user, which a
-  headless run has nobody to ask, is unverified and a check for the user.
+- **The task** is real work the new text should affect, worded as a user
+  would word it. It never holds a rule or the words the reviewer will look
+  for: a run that was told the answer proves nothing.
+- **The old text first, before the user approves the spec.** Where the agent
+  already does what a rule asks, the rule is dropped while that is still
+  free. On a bug, this run shows the fault.
+- **The new text after the build**, on the same task and the same model.
+- **A run** is `claude -p "<task>" --setting-sources project --model <the
+  model the reader runs on> --output-format stream-json --verbose`, its
+  output kept as the transcript in the change's records. It starts in a
+  fresh clone outside the repository, checked out at the text under test: in
+  a worktree inside the checkout it could read the records, which tell it
+  the rule. A plugin's own text loads with `--plugin-dir <clone>`. Without
+  `--setting-sources project` the user's own instructions load too.
+- **The reviewer judges both transcripts** and repeats neither: whether the
+  agent did what the change is for, where it had not before, and whether
+  anything got worse. An agent varies from run to run, so a difference the
+  text does not explain is no proof.
+- **What the task did not exercise is reported as unproven**, rule by rule,
+  and so is a question to the user, which a headless run has nobody to ask.
+- **Three runs on the new text**, all of them passing, for a rule whose miss
+  would lose data or could not be undone.
+- **No run** for an edit that changes no behaviour: wording, a corrected
+  path, a copy removed.
