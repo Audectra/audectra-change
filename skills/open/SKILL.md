@@ -7,10 +7,6 @@ description: The one command of audectra-change, typed by the user to start a ch
 
 You are the session. The user's request, where they gave one: $ARGUMENTS
 
-Every change goes through the same phases: spec, spec review, approval,
-plan, build and code review, close. Most changes are small, and you build
-those yourself.
-
 ## The records
 
 A change's files live in `.audectra-change/<name>/` at the root of the
@@ -24,20 +20,27 @@ end: a change without one is open.
 
 Look there first. Where a change is open, ask which to take up, whether to
 drop one, or whether to start the new one; a request that plainly names one
-is the answer. Before you leave an unfinished change, commit its work on
-its branch. A dropped change gets a `result.md` that says so, and its
+is the answer. Before you leave an unfinished change, commit its own files
+on its branch and note in `plan.md` that the commit is unfinished; the build
+later amends it. A dropped change gets a `result.md` that says so, and its
 branch stays the user's.
 
 **Taking one up**, go on from what the files and the branch show, never
 from memory:
 
-- no `approved.md`: the spec is a draft. Finish it and ask for the approval.
+- no `approved.md`: the spec is a draft. Finish it, and go on with the spec
+  review, also where one may have run: nothing on disk says so.
 - `spec.md` differs from `approved.md`: show the difference and ask.
-- approved, no `plan.md`: plan.
-- `plan.md`: compare its start commit with the branch's log, and the files
-  it lists as already uncommitted with `git status`. Whatever else is
-  uncommitted is the change's own. With a commit and no review of it, the
-  review is next.
+- approved, no `plan.md`: plan, at the size and from the base the spec
+  names. A spike is answered.
+- `plan.md`: go on after the last step its progress names.
+
+**The user's work stays theirs.** The change's own files are those `plan.md`
+lists, and every other uncommitted file is the user's, whenever it appeared:
+never commit, change, stash or discard one. They may have staged some, so
+name the paths in every commit: `git add -- <new files>`, then
+`git commit -- <own files>`, and to amend
+`git commit --amend --no-edit -- <own files>`.
 
 ## Asking
 
@@ -59,9 +62,10 @@ its root cause found; a reproduction that shows the code doing what was
 intended makes it a feature. A **spike** answers a question and builds
 nothing.
 
-Write `spec.md` from `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`. For a work
-item, the request is its text word for word, and its id goes in the
-frontmatter.
+Write `spec.md` from `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`, with the
+request word for word, a work item's text where it came from one, and in the
+frontmatter the kind, the size you expect, `small` or `large`, and the base:
+the branch and commit the change starts from.
 
 Where the change writes text an agent reads, load
 `audectra-change:guideline-bar` too: its run on the old text comes before
@@ -72,20 +76,20 @@ the approval.
 Start `audectra-change:critic` with the request word for word and the
 spec's absolute path, and nothing else: anything more tells it what the
 file meant. Settle each finding in the spec, or drop it for a reason. After
-changing a statement, hold it against every other one: a finding applied in
-one place alone is how two statements come to contradict.
+changing a statement, hold it against every other one.
 
 ## 3. Approval
 
-Show the whole spec in your message, not a summary, with what you expect:
-small, built by you as one commit, or large, built by several agents; and
-the branch it starts from. End on one plain yes or no question, asked in
+Show the whole spec in your message, not a summary, with what its size
+means: small, built by you as one commit, or large, built by several agents;
+and the base. End on one plain yes or no question, asked in
 the message itself, since a dialog would hide the spec. The user may name
-the other size.
+the other size. Write it into the spec.
 
 On the yes, copy `spec.md` to `approved.md`. From here on, a change to the
 goal, a statement or a decision, whoever asks for it, is made in `spec.md`,
-shown as a difference and asked before it is built; on the yes, copy again.
+shown as a difference and asked before it is built; on the yes, copy again,
+on a no, put `approved.md` back over `spec.md`.
 
 **Large** is a change one run cannot carry, or one the user wants built
 that way. One run carries a feature across several projects with its tests,
@@ -96,14 +100,15 @@ reason. Open `audectra-change:plan-stage` for it.
 
 No question. Write `plan.md` in a few lines:
 
-- the branch, and the commit it starts from;
-- the files that already hold uncommitted work, from `git status`: they are
-  the user's;
-- the files the change touches;
+- the branch, and the start commit;
+- the change's own files, each listed before you first write to it, also
+  later in the build;
 - the setup a fresh checkout needs, and the checks this diff can affect, as
   commands. The full test suite is among them only where the repository
   asks for it or you cannot tell which checks are affected. It then runs
-  once in the whole change, at the end, and never on the unchanged code.
+  once in the whole change, at the end, and never on the unchanged code;
+- **Progress**, a line added as each step of the build ends: the step, the
+  commit, and what a review left open. A new session starts from it.
 
 Where the change needs a file that holds the user's uncommitted work, ask
 them to commit it or put it away first.
@@ -115,37 +120,45 @@ them to commit it or put it away first.
    `plan.md`. The code never names the change, its records or a statement's
    number: its next reader has none of them.
 2. Run the affected checks, all but the full suite.
-3. Commit the change's own files, by path, with a message to
-   `audectra-change:commit-bar`.
+3. Commit, with a message to `audectra-change:commit-bar`. Where the change
+   writes text an agent reads, make the run on the new text now.
 4. Make the reviewer's worktree with
    `git worktree add --detach .audectra-change/<name>/worktree <commit>`,
    and start `audectra-change:reviewer` with these lines and nothing about
-   how you built it: the worktree, the commit and the one before it,
-   `approved.md`, the setup and the checks from `plan.md`, for a bug the
-   test that must fail without the fix, for agent text the two transcripts,
-   and `.audectra-change/<name>/review-<n>.md` to write, all paths absolute.
-   Remove the worktree once it returns.
+   how you built it: the worktree, the start commit and the commit under
+   review, `approved.md`, the setup and the checks from `plan.md`, all but
+   the full suite, for a bug the test that must fail without the fix, for
+   agent text the two transcripts, and
+   `.audectra-change/<name>/review-<n>.md` to write, all paths absolute.
+   Once it returns, remove the worktree with
+   `git worktree remove --force`; one a cut-off session left goes the same
+   way first.
 5. Check each finding in the code before you act on it, fix what holds, run
-   the checks the fix can affect, and amend the commit. Only where a fix
-   changed behaviour, a second, fresh reviewer reads the new commit, with
-   the first review named. What it still finds goes to the user.
-6. Where the plan has the full suite, run it now, once. After a fix it asks
-   for, rerun what failed.
+   the checks the fix can affect, and amend the commit; where it changed
+   what an agent does on reading the text, repeat the run on the new text.
+   Only where a fix changed behaviour, a second, fresh reviewer reads the new
+   commit, with the first review named. What it still finds goes to the user.
+6. Where the plan has the full suite, run it now, once. A fix it asks for is
+   made as in 5, and only what failed is run again.
 
 **A build that proves too big** for one run stops. Tell the user, and ask
-whether to commit the work as the base for a large change or to discard it.
+whether to commit the work as the base for a large change or to discard the
+change's own files.
 
 ## 6. Close
 
 Write `result.md` from `${CLAUDE_PLUGIN_ROOT}/templates/result.md`, for a
 reader who has only the diff; it is also the pull request's text. Its title
 reads like the commit's subject. It says what each statement became, what
-no run verified, and what the user should check by hand.
+no run verified, and what the user should check by hand. What a review put
+under For the user, and a finding you did not act on with your reason, goes
+in too: nobody else passes it on.
 
 Where the user's `CLAUDE.md` or the repository's `AGENTS.md` names a place
 for change records, copy `spec.md` and `result.md` there, in a folder of
-the change's name, and amend the commit with them where that place is in
-the repository. Where none is named, copy nothing and do not ask.
+the change's name. Where that place is in the repository, amend the commit
+with them; a spike has no commit, so leave them uncommitted and say so.
+Where none is named, copy nothing and do not ask.
 
 Tell the user what was built, what is unverified, what to check, and the
 branch it is on. Never push: merging and pushing are theirs.
@@ -158,6 +171,6 @@ commit, or add one where the branch is already pushed.
 
 Its spec holds the goal and the question, with what would be done
 differently on each answer. It takes the approval, and no spec review, plan,
-branch or code review. Answer it in a scratch worktree under the change's
-folder, removed afterwards with its code. `result.md` holds the answer under
+branch, commit or code review. Answer it in a scratch worktree under the
+change's folder, removed afterwards with `git worktree remove --force`. `result.md` holds the answer under
 Built, with the evidence for it to `audectra-change:evidence-bar`.

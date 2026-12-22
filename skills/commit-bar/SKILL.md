@@ -24,10 +24,11 @@ follows one rule.
 - **A commit of the change folder's records alone** is
   `docs(<change name>): <what it holds>`, as the engine writes its log's,
   so a reader drops the records from a log with one pattern.
-- **One concern per commit**: a subject that needs an "and" is two commits,
+- **One concern per commit**, except where the whole change is one commit: a
+  subject that needs an "and" is two commits,
   and a revert of one would take the other with it.
 - **The work item goes in the footer**, never in the subject, where
-  `change.md`'s frontmatter names one. A subject says what the code now does
+  the spec's frontmatter names one. A subject says what the code now does
   in words that hold once the tracker is forgotten; "address review" tells
   the log's reader nothing.
 - **A hook is never skipped**: it is the repository's own check. A message

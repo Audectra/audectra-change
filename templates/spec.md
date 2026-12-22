@@ -1,9 +1,13 @@
 ---
 kind:
 work-item:
+size:
+base:
 ---
 
 # <title>
+
+## Request
 
 ## Goal
 

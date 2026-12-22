@@ -29,7 +29,7 @@ before you read the diff.
    checks a mock's call that is not the behaviour, a trivial member or a
    framework's own behaviour is a minor finding.
    On a bug, see the test fail yourself: in your worktree, put the fixed
-   files back to the commit before the change, run it, and restore them. A
+   files back to the start commit the brief names, run it, and restore them. A
    test that passes there is a major finding.
 4. Read the diff, tests first.
 
