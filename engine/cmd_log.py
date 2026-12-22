@@ -68,10 +68,12 @@ def log_cap(change, fields):
     add_log_entry(change, "gate", task, {"gate": "cap", "choice": fields["choice"]})
 
 
-def changed_after_merge(change, entries):
-    """What the merged code no longer follows: each statement a merged task
-    carries whose row in spec.md is not the approved one, and each approved
-    one that is gone. One a task still to merge carries is that task's."""
+def changed_after_build(change, entries):
+    """What built code no longer follows: each statement whose row in spec.md
+    is not the approved one, or that is gone, where every task that carries
+    it is merged or in its review. That review may have read the old text,
+    and its approval merges the task; a task still being built is reviewed
+    against the new."""
     old = statement_rows(read_record(approved_path(change, "spec.md")))
     new = statement_rows(read_record(join(change.folder, "spec.md")))
     carriers = {}
@@ -79,14 +81,15 @@ def changed_after_merge(change, entries):
         for task in plan_tasks(folder):
             for number in task.statements:
                 carriers.setdefault(number, set()).add(task.id)
-    merged = {state.task for state in task_states(entries, []) if state.merged}
+    built = {state.task for state in task_states(entries, [])
+             if state.merged or (state.last_run and state.last_run.fields.get("agent") == "reviewer")}
     causes = []
     for number in dict.fromkeys([*old, *new]):
-        if old.get(number) == new.get(number) or not carriers.get(number) or carriers[number] - merged:
+        if old.get(number) == new.get(number) or not carriers.get(number) or carriers[number] - built:
             continue
         was = f"; it was: {old[number][0]}" if number in old else ""
         what = "is new" if number not in old else "changed" if number in new else "is gone"
-        causes.append(f"statement {number} {what} since its task merged{was}")
+        causes.append(f"statement {number} {what} since it was built{was}")
     return causes
 
 
@@ -102,7 +105,7 @@ def log_approval(change, gate):
                 raise Stop(f"there is no {path}; the plan's gate comes after the spec's approval and the plan")
     elif not planned:
         raise Stop("the plan's gate has no yes yet, so nothing is an amendment")
-    causes = changed_after_merge(change, entries) if planned else []
+    causes = changed_after_build(change, entries) if planned else []
     for cause in causes:
         add_log_entry(change, "fixup", fields={"what": cause})
     approve(change)

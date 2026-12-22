@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from plan import done_steps, review_path, review_verdict
 
 
+DONE_RULE_FAILED = "the done rule failed"
+
+
 @dataclass
 class TaskState:
     task: str
@@ -83,7 +86,7 @@ def fixup_cycle(change, entries):
             if entry.fields.get("result") == "failed":
                 failing = [f"{step.key} {step.command} exited {entry.fields[step.key]}" for step in steps
                            if entry.fields.get(step.key) and entry.fields[step.key] != "0"]
-                cause = f"the done rule failed: {'; '.join(failing)}"
+                cause = f"{DONE_RULE_FAILED}: {'; '.join(failing)}"
         elif entry.event == "returned":
             if entry.task == "integration" and review_verdict(change, "integration", reviewed) == "changes":
                 cause = f"the integration review {review_path(change, 'integration', reviewed)} asks for changes"
@@ -107,6 +110,9 @@ def fixup_cycle(change, entries):
                 waiting.clear()
                 is_open = False
                 stopped = True
+            elif entry.fields.get("gate") == "amendment":
+                # The done rule runs again, by its text as it is now.
+                waiting = [item for item in waiting if not item.startswith(DONE_RULE_FAILED)]
         if cause and stopped:
             unanswered.append(cause)
         elif cause:

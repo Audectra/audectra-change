@@ -82,6 +82,37 @@ class NextThroughTheTasksTests(NextCase):
         super().setUp()
         self.engine_ok("log", "gate", "gate=plan")
 
+    def test_next_uncommitted_work_on_the_checkout_starts_nothing(self):
+        # Arrange
+        write_file(self.repository, "notes.txt", "mine")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertIn("uncommitted work", result.message)
+        self.assertEqual(result.code, 1)
+        self.assertEqual(self.events(self.change), ["gate -"])
+
+    def test_next_resume_merge_cut_off_keeps_the_setup_a_hook_needs(self):
+        # Arrange
+        self.engine("next")
+        self.implement(self.change, "csv")
+        self.engine("next", "csv")
+        self.review(self.change, "csv", 1, "approve")
+        with open(self.repository / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("tools/\n")
+        write_file(self.change.worktree("csv"), "tools/lint", "made by the setup")
+        hook = write_file(self.repository, ".git/hooks/pre-commit", "#!/bin/sh\ntest -f tools/lint\n")
+        hook.chmod(0o755)
+        run_cut_off(self.repository, "commit", "next", "csv")
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertEqual(result.lines[0], "merged csv")
+
     def test_next_plan_approved_starts_the_ready_task_only(self):
         # Arrange
         worktree = self.change.worktree("csv")
@@ -373,8 +404,8 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertRegex(result.lines[0], r"^hold csv: the task branch moved during its review")
         self.assertEqual(result.lines[1],
-                         f"  in .audectra/changes/export/worktrees/csv reset the branch to {reviewed} "
-                         "or keep the commit, then run next csv")
+                         f"  in .audectra/changes/export/worktrees/csv reset the branch to {reviewed}, "
+                         "then run next csv")
         self.assertFalse((self.repository / "src" / "csv.ps1").exists())
 
     def test_next_repeated_after_it_merged_takes_what_is_due(self):

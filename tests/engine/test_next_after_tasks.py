@@ -1,6 +1,6 @@
 import shutil
 
-from helpers import RepositoryCase, git, git_lines, head_commit, update_file
+from helpers import RepositoryCase, git, git_lines, head_commit, update_file, write_file
 
 FIX_CAUSE = r"the integration review .*review-1\.md asks for changes$"
 
@@ -112,9 +112,9 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
     def test_next_statement_amended_after_its_task_merged_starts_a_fixup(self):
         cases = [
             ("changed", r"\| 1 \| The report exports as CSV\.", "| 1 | The report exports as TSV.",
-             "statement 1 changed since its task merged; it was: The report exports as CSV."),
-            ("gone", r"\| 1 \|.*\n", "", "statement 1 is gone since its task merged; it was: The report exports as CSV."),
-            ("new", r"(?=\| 2 \|)", "| 3 | It names its author. | a test |\n", "statement 3 is new since its task merged"),
+             "statement 1 changed since it was built; it was: The report exports as CSV."),
+            ("gone", r"\| 1 \|.*\n", "", "statement 1 is gone since it was built; it was: The report exports as CSV."),
+            ("new", r"(?=\| 2 \|)", "| 3 | It names its author. | a test |\n", "statement 3 is new since it was built"),
         ]
         for number, (condition, pattern, replacement, cause) in enumerate(cases):
             with self.subTest(condition):
@@ -135,6 +135,72 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
                 self.assertEqual(result.lines[0:2],
                                  ["merged size", "start audectra-change:senior-implementer fixup round 1"])
                 self.assertEqual(self.lines_like(result, "  fix: "), [f"  fix: {cause}"])
+
+    def test_next_statement_amended_during_its_tasks_review_starts_a_fixup(self):
+        # Arrange
+        self.implement(self.change, "size")
+        self.engine("next", "size")
+        self.review(self.change, "size")
+        update_file(self.change.folder, "spec.md", "The export names its size", "The export names its size in KB")
+        self.engine_ok("log", "gate", "gate=amendment")
+
+        # Act
+        result = self.engine("next", "size")
+
+        # Assert
+        self.assertEqual(result.lines[0:2], ["merged size", "start audectra-change:senior-implementer fixup round 1"])
+
+    def test_next_done_rule_amended_after_it_ran_is_due_again(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("approve")
+        update_file(self.change.folder, "plan.md", r"\| check \| exit 0 \|", "| check | exit 0 |\n| check | exit 7 |")
+        self.engine_ok("log", "gate", "gate=amendment")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines, ["run done"])
+
+    def test_next_held_task_dropped_from_the_plan_closes_without_it(self):
+        # Arrange
+        for round in range(1, 4):
+            self.implement(self.change, "size", f"# round {round}", round)
+            self.engine("next", "size")
+            self.review(self.change, "size", round, "changes")
+            self.engine("next", "size")
+        update_file(self.change.folder, "plan.md", r"- size\n", "")
+        (self.change.folder / "tasks" / "size" / "task.md").unlink()
+        self.engine_ok("log", "gate", "gate=amendment")
+        self.engine("done")
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertEqual(result.lines, ["close", "  done rule: passed"])
+
+    def test_next_task_added_after_the_integration_review_gets_a_review_of_the_whole_branch(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("approve")
+        update_file(self.change.folder, "plan.md", r"- size\n", "- size\n- author\n")
+        write_file(self.change.folder, "tasks/author/task.md", "---\ntier: standard\nstatements: []\nfiles: [src/author.ps1]\n---\n")
+        self.engine_ok("log", "gate", "gate=amendment")
+        self.engine("next")
+        self.complete_task("author")
+        self.engine("done")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:reviewer integration round 2")
 
     def test_next_statement_amended_before_its_task_merged_starts_no_fixup(self):
         # Arrange

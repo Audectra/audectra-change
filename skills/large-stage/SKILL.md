@@ -26,7 +26,9 @@ from `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
   a fresh checkout, setups and checks, the full suite among them. They run
   in bash, after the last merge and after each fix-up. Try the setups and
   the quick checks once, in a scratch worktree at the base: a command that
-  cannot run there fails only when everything is built.
+  cannot run there fails only when everything is built. A setup copies an
+  ignored file it needs from the user's checkout, five folders above every
+  worktree.
 - **Review skills** the repository has for its stack, one `- <skill>` per
   line and nothing else on it, or none. Where the change writes text an
   agent reads, `audectra-change:guideline-bar` is one.
@@ -92,12 +94,12 @@ on every open point with the code in front of it.
 
 A change to the goal, a statement, a decision or the plan, whoever asks for
 it, is made in `spec.md`, `plan.md` or a `task.md`, never in their approved
-copies. Run the checks, show the difference and ask. On the yes, run
+copies; only the gate's log line may change those. Run the checks, show the difference and ask. On the yes, run
 `audectra-change log gate gate=amendment`; on a no, put the approved copy
 back. Then `audectra-change next <task>` for each agent that returned
 meanwhile, or bare `next`.
 
-A statement changed after its task merged needs no new task: the engine
+A statement changed after its task was built needs no new task: the engine
 starts a fix-up for it, and the gate's line names it. A new statement goes
 into a task: one not started yet, or a merged one, which makes it a fix-up
 too. Any other change the merged code must follow, and a request within the

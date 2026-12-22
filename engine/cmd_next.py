@@ -1,5 +1,5 @@
 """next [<task>] [--resume]: drives the build. The session runs next
---resume as the build's first call in every session, next <task> when an
+--resume as the first call of a session that takes up a build, next <task> when an
 agent returns or once the user has resolved its task's hold, and bare next
 after each yes the build asks for and after done; --resume also prints
 again every hold an earlier call left open. Each call takes the steps that
@@ -43,7 +43,10 @@ class Build:
 
     def update(self):
         self.entries = read_log(self.change.folder)
-        self.states = task_states(self.entries, [task.id for task in self.tasks])
+        # A task an amendment dropped is no longer part of the build.
+        names = [task.id for task in self.tasks]
+        self.states = [state for state in task_states(self.entries, names)
+                       if state.task in (*names, "fixup", "integration")]
 
     def task(self, task):
         """A plan task, or one of the two reserved ones: the integration
@@ -98,8 +101,8 @@ HOLD_TODO = {
     "checkout": lambda build, task: f"commit them or put them away, then run next {task}",
     "worktree-dirty": lambda build, task: f"have them committed on the task branch or removed, then run next {task}",
     "branch-moved": lambda build, task: (
-        f"in {build.worktree(task)} reset the branch to {build.state(task).last_run.fields.get('commit', '')} "
-        f"or keep the commit, then run next {task}"),
+        f"in {build.worktree(task)} reset the branch to {build.state(task).last_run.fields.get('commit', '')}, "
+        f"then run next {task}"),
     "conflict": lambda build, task: (
         f"in {build.worktree(task)} merge {build.change.name} into {task_branch(build.change, task)}, "
         f"resolve it and commit there, then run next {task}"),
@@ -129,14 +132,18 @@ def new_task_worktree(build, task, at=None):
     change branch's tip at the task's first round, and is kept from round to
     round; the integration review's is made fresh for each run, detached at
     the commit it reviews, the change branch's tip unless at names a
-    restarted run's. Whatever else is at the path is removed first. None when the
-    worktree cannot be made."""
+    restarted run's. A task's that a cut-off merge left off its branch is put
+    back, with the setup a hook may need. Whatever else is at the path is
+    removed first. None when the worktree cannot be made."""
     root = build.change.root
     path = worktree_path(build.change, task)
     branch = task_branch(build.change, task)
     if task != "integration" and os.path.exists(join(path, ".git")):
         head = run_git(path, "symbolic-ref", "--quiet", "HEAD")
         if not head.code and head.output[0] == f"refs/heads/{branch}":
+            return path
+        if head.code and not run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").code:
+            leave_squash(build, task)
             return path
     if remove_worktree(root, path):
         return None
@@ -196,8 +203,6 @@ def round_restarts(build, run):
 
 
 def restart_cut_off_rounds(build):
-    if git_changes(build.change.root):
-        raise Stop("your checkout has uncommitted work; commit it or put it away, then run next --resume", 1)
     for state in [item for item in build.states if item.open_run]:
         run = state.open_run
         agent, round, commit = run.fields.get("agent"), run.fields.get("round"), run.fields.get("commit", "")
@@ -432,7 +437,8 @@ def start_fixup_cycle(build):
 def after_task_step(build):
     """Once every task is merged, stopped or after a stopped task, and
     nothing is open or held: the done rule, then one integration review
-    where the plan has more than one task, then fix-up cycles until the done
+    where the plan has more than one task, again only after a task merged
+    since, then fix-up cycles until the done
     rule passes and nothing calls for one, or a stop ends them; then close,
     with what only the log knows."""
     stopped = dict(stopped_tasks(build.tasks, build.entries))
@@ -451,8 +457,10 @@ def after_task_step(build):
         return
     entries = build.entries
     last_merge = max((index for index, entry in enumerate(entries) if entry.event == "merged"), default=-1)
+    last_amendment = max((index for index, entry in enumerate(entries)
+                          if entry.event == "gate" and entry.fields.get("gate") == "amendment"), default=-1)
     last_done = max((index for index, entry in enumerate(entries) if entry.event == "done-rule"), default=-1)
-    if last_done < last_merge or last_done < 0:
+    if last_done < max(last_merge, last_amendment, 0):
         # What is already known to be missing is built first, so the done
         # rule and the integration review read the whole change once.
         if cycle.cause:
@@ -461,14 +469,16 @@ def after_task_step(build):
         build.output.append("run done")
         return
     integration = build.state("integration")
-    if len(build.tasks) > 1 and not (integration and (integration.returned or integration.stopped)):
-        # A review cut off twice that the cap's yes let go on starts again,
-        # counted.
-        if integration and integration.last_run:
+    if len(build.tasks) > 1 and not (integration and integration.stopped):
+        last = integration.last_run if integration else None
+        if last and not integration.returned:
+            # A review cut off twice that the cap's yes let go on starts
+            # again, counted.
             task_step(build, build.task("integration"))
-        else:
-            start_task_agent(build, "integration", "reviewer", 1)
-        return
+            return
+        if not last or any(entry.event == "merged" and entry.task != "fixup" for entry in entries[entries.index(last):]):
+            start_task_agent(build, "integration", "reviewer", int(last.fields.get("round")) + 1 if last else 1)
+            return
     if cycle.cause:
         start_fixup_cycle(build)
         return
@@ -520,6 +530,9 @@ def run(args):
     root = repository_root()
     with engine_lock(root):
         build = Build(open_change(root))
+        # A named task's own hold reports it, with the task still running.
+        if not named and git_changes(root):
+            raise Stop(f"your checkout has uncommitted work; commit it or put it away, then run {' '.join(['next', *args])}", 1)
         if resume:
             for state in [item for item in build.states if item.hold]:
                 write_task_hold(build, state.task, state.hold, state.hold_kind)

@@ -69,7 +69,7 @@ class DoneTests(RepositoryCase):
     def test_done_untracked_file_on_the_checkout_is_copied_by_setup(self):
         # Arrange
         self.new_change(done_rule=(
-            '| setup | cp "$AUDECTRA_CHANGE_CHECKOUT/local.settings.json" . |',
+            '| setup | cp "../../../../../local.settings.json" . |',
             "| check | if [ -f local.settings.json ]; then exit 0; else exit 4; fi |",
         ))
         write_file(self.repository, "local.settings.json", "{}")

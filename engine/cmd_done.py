@@ -1,7 +1,5 @@
 """done: the approved plan's done rule in a fresh worktree of the change branch's
-tip, the setup commands first, then the checks, each in bash. The user's
-checkout is in AUDECTRA_CHANGE_CHECKOUT, so a setup command can copy what
-is untracked there. The one long call: only its log write takes the lock."""
+tip, the setup commands first, then the checks, each in bash. The one long call: only its log write takes the lock."""
 
 import os
 import shutil
@@ -33,7 +31,7 @@ def find_bash():
     return None
 
 
-def run_step(bash, directory, command, checkout):
+def run_step(bash, directory, command):
     # The command goes in a file, so no layer of quoting between here and
     # bash can change it.
     handle, script = tempfile.mkstemp(suffix=".sh", prefix="audectra-change-")
@@ -41,8 +39,7 @@ def run_step(bash, directory, command, checkout):
         with os.fdopen(handle, "wb") as file:
             file.write(f"{command}\n".encode("utf-8"))
         completed = subprocess.run([bash, script], cwd=directory, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   env={**os.environ, "AUDECTRA_CHANGE_CHECKOUT": checkout})
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     finally:
         os.remove(script)
     text = completed.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").rstrip("\n")
@@ -74,7 +71,7 @@ def run(args):
     passed = True
     try:
         for step in steps:
-            code, lines = run_step(bash, path, step.command, root)
+            code, lines = run_step(bash, path, step.command)
             fields[step.key] = code
             output.append(f"{step.key}: {step.command}: exit {code}")
             if code:

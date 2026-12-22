@@ -45,7 +45,10 @@ def brief(change, task, agent, round, commit, cause=()):
     templates = join(PLUGIN_ROOT, "templates")
     reviews = agent == "reviewer"
     read = [approved_path(change, name) for name in ("spec.md", "plan.md", f"tasks/{task.id}/task.md")]
-    handoff = last_handoff(change, task.id)
+    last = last_review(change, task.id)
+    rework = last and review_verdict(change, task.id, last) == "changes"
+    # A new fix-up answers none of the earlier ones, whose handoffs lie there.
+    handoff = last_handoff(change, task.id) if reviews or rework else None
     if handoff:
         read.append(handoff_path(change, task.id, handoff))
     lines = [f"worktree: {worktree_path(change, task.id)}", "read, in the user's checkout:"]
@@ -56,8 +59,7 @@ def brief(change, task, agent, round, commit, cause=()):
     skills = review_skills(change)
     lines.append(f"review skills: {', '.join(skills) if skills else 'none'}")
     lines += [f"fix: {item}" for item in cause]
-    last = last_review(change, task.id)
-    if last and review_verdict(change, task.id, last) == "changes":
+    if rework:
         lines.append(f"rework: the last review {review_path(change, task.id, last)}")
     written = written_file(change, task.id, agent, round)
     if reviews:

@@ -29,6 +29,8 @@ branch stays the user's.
 **Taking one up**, go on from what the files and the branch show, never
 from memory:
 
+- `approved/plan.md`: a large change being built. Open
+  `audectra-change:large-stage`, and leave every difference to it.
 - no `approved.md`: the spec is a draft. Finish it, and go on with the spec
   review, also where one may have run: nothing on disk says so.
 - `spec.md` differs from `approved.md`: show the difference and ask.
