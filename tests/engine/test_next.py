@@ -353,7 +353,7 @@ class NextThroughTheTasksTests(NextCase):
         self.assertRegex(result.lines[0], "^hold csv: your checkout cannot take the commit: .*src/csv.ps1")
         self.assertEqual(read_file(self.repository, "src/csv.ps1"), "mine")
 
-    def test_next_conflict_resolved_between_sessions_merges_on_next_task(self):
+    def test_next_conflict_resolved_between_sessions_is_reviewed_then_merges(self):
         # Arrange
         self.engine("next")
         self.conflicting_approval()
@@ -365,9 +365,12 @@ class NextThroughTheTasksTests(NextCase):
         self.engine("next", "--resume")
 
         # Act
+        resolved = self.engine("next", "csv")
+        self.review(self.change, "csv", 2, "approve")
         result = self.engine("next", "csv")
 
         # Assert
+        self.assertEqual(resolved.lines[0], "start audectra-change:reviewer csv round 2")
         self.assertEqual(result.lines[0], "merged csv")
         self.assertEqual(read_file(self.repository, "src/csv.ps1").strip(), "# both")
 
@@ -542,6 +545,22 @@ class NextResumeTests(NextCase):
         self.assertEqual(self.events(self.change)[-2:], ["restart csv", "run csv"])
         self.assertEqual(git(self.repository, "rev-parse", "change/export/csv").strip(), self.started)
         self.assertFalse((worktree / "scratch.txt").exists())
+
+    def test_next_resume_unanswered_amendment_restarts_the_round_only_after_its_yes(self):
+        # Arrange
+        update_file(self.change.folder, "spec.md", "exports as CSV", "exports as TSV")
+
+        # Act
+        waiting = self.engine("next", "--resume")
+        events = self.events(self.change)
+        self.engine_ok("log", "gate", "gate=amendment")
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertRegex(waiting.lines[0], "^wait: spec.md not as approved; .* run next --resume$")
+        self.assertFalse([line for line in waiting.lines if line.startswith(("start", "running"))])
+        self.assertEqual(events[-1], "run csv")
+        self.assertEqual(result.lines[1], "start audectra-change:implementer csv round 1")
 
     def test_next_resume_restart_cut_off_before_its_run_restarts_once_more(self):
         # Arrange

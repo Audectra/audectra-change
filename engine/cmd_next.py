@@ -386,16 +386,38 @@ def merge_task(build, task):
     return True
 
 
-def granted_rounds(build, task):
-    return sum(1 for entry in build.entries
-               if entry.event == "gate" and entry.task == task and entry.fields.get("choice") == "round")
+def past_cap(build, task, round):
+    """Whether a round is one more than the cap and the user's yeses allow. A
+    fix-up's count starts again at each done rule that passed: the cap is
+    there for what stays broken, not for how often the user asks."""
+    entries = build.entries
+    before = 0
+    if task == "fixup":
+        start = max((index + 1 for index, entry in enumerate(entries)
+                     if entry.event == "done-rule" and entry.fields.get("result") == "passed"), default=0)
+        before = max((int(entry.fields.get("round")) for entry in entries[:start]
+                      if entry.event == "run" and entry.task == task), default=0)
+        entries = entries[start:]
+    granted = sum(1 for entry in entries
+                  if entry.event == "gate" and entry.task == task and entry.fields.get("choice") == "round")
+    return round - before > COUNTED_ROUNDS + granted
+
+
+def moved_since_review(build, task):
+    """Whether the task branch holds a commit its last review did not read,
+    which resolving a hold leaves."""
+    if squashed_commit(build, task):
+        return False
+    tip = run_git(build.change.root, "rev-parse", "--verify", "--quiet", f"refs/heads/{task_branch(build.change, task)}")
+    return not tip.code and tip.output[0] != build.state(task).last_run.fields.get("commit")
 
 
 def task_step(build, task):
     """The step due for one task: its first round once what it waits for is
     merged, a cut-off round the cap's yes let go on, the reviewer after the
-    implementer, a merge after an approval, or the next round after a review
-    that asks for changes, unless that passes the cap. True after a merge."""
+    implementer, a merge after an approval, one more review first where the
+    branch moved since, or the next round after a review that asks for
+    changes, unless that passes the cap. True after a merge."""
     state = build.state(task.id)
     last = state.last_run
     if not last:
@@ -413,8 +435,11 @@ def task_step(build, task):
         start_task_agent(build, task.id, "reviewer", round)
         return False
     if review_verdict(build.change, task.id, round) == "approve":
+        if moved_since_review(build, task.id):
+            start_task_agent(build, task.id, "reviewer", round + 1)
+            return False
         return merge_task(build, task.id)
-    if round + 1 > COUNTED_ROUNDS + granted_rounds(build, task.id):
+    if past_cap(build, task.id, round + 1):
         set_task_hold(build, task.id, f"the review of round {round} asks for changes after two reworks", "cap")
         return False
     start_task_agent(build, task.id, IMPLEMENTER_BY_TIER.get(task.tier, ""), round + 1)
@@ -428,7 +453,7 @@ def start_fixup_cycle(build):
     state = build.state("fixup")
     last = state.last_run if state else None
     round = int(last.fields.get("round")) + 1 if last else 1
-    if round > COUNTED_ROUNDS + granted_rounds(build, "fixup"):
+    if past_cap(build, "fixup", round):
         set_task_hold(build, "fixup", f"a fix-up would start round {round}, past the cap", "cap")
         return
     start_task_agent(build, "fixup", IMPLEMENTER_BY_TIER[build.task("fixup").tier], round)
@@ -491,7 +516,7 @@ def after_task_step(build):
     build.output.append(f"  done rule: {entries[last_done].fields.get('result')}")
 
 
-def due_steps(build):
+def due_steps(build, again="next"):
     """Every step that is due, for every task with no open run and no hold
     (or whose hold the session's next <task> retries), until a pass takes
     none: a merge can make the tasks after it ready."""
@@ -502,7 +527,7 @@ def due_steps(build):
     differing = unapproved(build.change)
     if differing:
         build.output.append(f"wait: {', '.join(differing)} not as approved; show the user each difference and ask, then log "
-                            "gate gate=amendment, or put the approved copy back, and run next")
+                            f"gate gate=amendment, or put the approved copy back, and run {again}")
         build.output += [f"  git diff --no-index {approved_path(build.change, path)} {join(build.change.folder, path)}"
                          for path in differing]
         build.waiting = True
@@ -536,12 +561,15 @@ def run(args):
         if resume:
             for state in [item for item in build.states if item.hold]:
                 write_task_hold(build, state.task, state.hold, state.hold_kind)
-            restart_cut_off_rounds(build)
+            # A restart would build to a text the user is about to answer for.
+            if not unapproved(build.change):
+                restart_cut_off_rounds(build)
         if named:
             close_task_run(build, named[0])
-        due_steps(build)
+        due_steps(build, "next --resume" if resume else "next")
         for state in build.states:
-            if state.open_run and state.task not in build.started:
+            # Nothing runs yet for a session that takes the build up.
+            if state.open_run and state.task not in build.started and not resume:
                 run_fields = state.open_run.fields
                 build.output.append(f"running: {run_fields.get('agent')} {state.task} round {run_fields.get('round')}")
         return build.output, 1 if build.waiting else 0

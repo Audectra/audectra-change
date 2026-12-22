@@ -10,7 +10,7 @@ from approval import approve, approved_folder, approved_path
 from core import Stop, join
 from lock import engine_lock
 from log import add_log_entry, read_log
-from plan import plan_tasks
+from plan import plan_tasks, review_verdict
 from records import plan_task_ids, read_record, statement_rows
 from repository import open_change, repository_root
 from state import task_states
@@ -68,12 +68,20 @@ def log_cap(change, fields):
     add_log_entry(change, "gate", task, {"gate": "cap", "choice": fields["choice"]})
 
 
+def _review_stands(change, state):
+    """Whether the task's last run is a review that is not over or approved."""
+    run = state.last_run
+    if not run or run.fields.get("agent") != "reviewer":
+        return False
+    return not state.returned or review_verdict(change, state.task, run.fields.get("round")) == "approve"
+
+
 def changed_after_build(change, entries):
     """What built code no longer follows: each statement whose row in spec.md
-    is not the approved one, or that is gone, where every task that carries
-    it is merged or in its review. That review may have read the old text,
-    and its approval merges the task; a task still being built is reviewed
-    against the new."""
+    is not the approved one, or that is gone, where a task that carries it is
+    merged, in its review or approved. That review may have read the old
+    text, and its approval merges the task; a task still being built, or sent
+    back, is reviewed against the new."""
     old = statement_rows(read_record(approved_path(change, "spec.md")))
     new = statement_rows(read_record(join(change.folder, "spec.md")))
     carriers = {}
@@ -82,10 +90,10 @@ def changed_after_build(change, entries):
             for number in task.statements:
                 carriers.setdefault(number, set()).add(task.id)
     built = {state.task for state in task_states(entries, [])
-             if state.merged or (state.last_run and state.last_run.fields.get("agent") == "reviewer")}
+             if state.merged or _review_stands(change, state)}
     causes = []
     for number in dict.fromkeys([*old, *new]):
-        if old.get(number) == new.get(number) or not carriers.get(number) or carriers[number] - built:
+        if old.get(number) == new.get(number) or not carriers.get(number, set()) & built:
             continue
         was = f"; it was: {old[number][0]}" if number in old else ""
         what = "is new" if number not in old else "changed" if number in new else "is gone"

@@ -202,6 +202,45 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:reviewer integration round 2")
 
+    def test_next_statement_of_two_tasks_amended_after_one_merged_starts_a_fixup(self):
+        # Arrange
+        update_file(self.change.folder, "tasks/size/task.md", r"statements: \[2\]", "statements: [1, 2]")
+        self.engine_ok("log", "gate", "gate=amendment")
+        update_file(self.change.folder, "spec.md", "exports as CSV", "exports as TSV")
+        self.engine_ok("log", "gate", "gate=amendment")
+
+        # Act
+        result = self.complete_task("size")
+
+        # Assert
+        self.assertEqual(self.lines_like(result, "  fix: "),
+                         ["  fix: statement 1 changed since it was built; it was: The report exports as CSV."])
+
+    def test_next_statement_amended_after_its_review_asked_for_changes_starts_no_fixup(self):
+        # Arrange
+        self.implement(self.change, "size")
+        self.engine("next", "size")
+        self.review(self.change, "size", 1, "changes")
+        self.engine("next", "size")
+        self.implement(self.change, "size", "# again", 2)
+        self.engine("next", "size")
+        self.review(self.change, "size", 2, "changes")
+        self.engine("next", "size")
+        self.implement(self.change, "size", "# once more", 3)
+        self.engine("next", "size")
+        self.review(self.change, "size", 3, "changes")
+        self.engine("next", "size")
+        update_file(self.change.folder, "spec.md", "The export names its size", "The export names its size in KB")
+        self.engine_ok("log", "gate", "gate=amendment")
+        self.engine_ok("log", "gate", "gate=cap", "task=size", "choice=round")
+        self.engine("next")
+
+        # Act
+        result = self.complete_task("size", 4)
+
+        # Assert
+        self.assertEqual(result.lines, ["merged size", "run done"])
+
     def test_next_statement_amended_before_its_task_merged_starts_no_fixup(self):
         # Arrange
         update_file(self.change.folder, "spec.md", "The export names its size", "The export names its size in KB")
@@ -409,6 +448,29 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines, ["close", "  skipped: the integration review", "  done rule: passed"])
+
+
+    def test_next_fourth_fixup_after_green_done_rules_starts_without_the_cap(self):
+        # Arrange
+        self.complete_task("size")
+        self.engine("done")
+        self.engine("next")
+        self.integration_review("approve")
+        for round in range(1, 4):
+            self.engine_ok("log", "fixup", f"what=feedback {round}")
+            self.engine("next")
+            self.implement(self.change, "fixup", f"# {round}", round)
+            self.engine("next", "fixup")
+            self.review(self.change, "fixup", round, "approve")
+            self.engine("next", "fixup")
+            self.engine("done")
+        self.engine_ok("log", "fixup", "what=feedback 4")
+
+        # Act
+        result = self.engine("next")
+
+        # Assert
+        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 4")
 
 
 class NextAfterOneTaskTests(NextAfterTasksCase):
