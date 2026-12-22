@@ -3,7 +3,7 @@
 import os
 from dataclasses import dataclass
 
-from core import Stop, display_path, join
+from core import Stop, join
 from git import run_git
 
 RECORDS = ".audectra/changes"
@@ -42,10 +42,6 @@ class Change:
     root: str
     name: str
     folder: str
-
-    @property
-    def path(self):
-        return display_path(self.root, self.folder)
 
 
 def open_change(root):

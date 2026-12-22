@@ -1,5 +1,4 @@
-"""Text files are UTF-8 without a BOM when written; a BOM is skipped when
-read, and LF and CRLF read alike."""
+"""Text files are UTF-8; a BOM is skipped, and LF and CRLF read alike."""
 
 import re
 
@@ -10,8 +9,3 @@ def read_lines(path):
     if not text:
         return []
     return re.split(r"\r?\n", text.rstrip("\r\n"))
-
-
-def write_text(path, text):
-    with open(path, "wb") as file:
-        file.write(text.encode("utf-8"))
