@@ -58,8 +58,7 @@ waits for those answers: they can make it needless.
 
 It runs at most once in a whole small change: after the review's fixes, as
 the last step of the build, and only where the repository asks for it or you
-cannot tell which checks are affected. Never before that, not to see where
-the code stands either: it can take longer than all the rest.
+cannot tell which checks are affected.
 
 ## 1. Spec
 
