@@ -1,103 +1,106 @@
 # audectra-change
 
 A Claude Code plugin that takes one engineering change from a sentence to a
-reviewed branch in one session: shape, plan, build, close. You steer it
-interactively and it asks you few things, each one worth reading.
+reviewed branch in one session. A small change costs minutes, a few
+questions and one commit; a large one is split across several agents.
 
 ## What it is and what it aims at
 
-You describe a change; the plugin shapes it into a written spec, plans it,
-has sub-agents build it, has fresh sub-agents review it, and leaves a
-branch and a written record of why.
+You describe a change. The session writes a short spec, has a fresh agent
+review it, and asks for your yes. Then the change is built, a second fresh
+agent reviews the code, and you get a branch and a pull request text.
 
-The idea behind it: no two runs share memory, so everything a later run
-needs crosses in a written file, committed with the change. The work is
-split by who is good at it. The engine holds what is mechanical, the skills
-hold judgement, and the user holds only decisions.
+The idea behind it: mistakes are cheapest in the spec, and whoever wrote
+something is the wrong one to check it. So every change that builds
+something, whatever its size, has a written spec that you approve and a
+reviewer that saw none of the work. Everything else grows only with the change.
 
 ## Who it suits, and who not
 
-It suits an engineer working in Claude Code who wants a change shaped,
-planned, built by sub-agents and reviewed, with a record of the reasoning
-left in the repository.
+It suits an engineer working in Claude Code who wants to approve what is
+built before it is built, and to have it reviewed before they read it.
 
 It does not suit:
 
-- unattended runs: the session asks you at its gates and waits;
+- unattended runs: the session asks for your approval and waits;
 - claude.ai: the plugin ships a command in `bin/`, which it refuses to
-  install;
-- a machine without Python 3.10 or later and Git (on Windows, Git for
-  Windows with its bash).
+  install.
 
 ## A change, from start to finish
 
-`/audectra-change:open` starts a change, or takes up the one open on the
-branch. For a new one it asks the kind: a feature, a bug or a spike. Each
-stage hands on to the next on its own; the stops you meet are listed.
+`/audectra-change:open <what you want>` starts a change. Typed alone, it
+takes up one you left open.
 
-1. **Shape.** The session settles the goal with you first, then the target
-   design, its gaps, the views and the statements (each one behaviour, with
-   how it is checked), and writes `change.md`. A bug starts from an
-   analysis with a reproduction. Stops: the goal, and a design gate where
-   the design brings in a new component.
-2. **Plan.** It writes `plan.md` (the done rule, the facts the tasks rest
-   on) and a `task.md` per task. A critic reads `change.md` once, cold,
-   and the session settles each finding. Stop: the plan's gate.
-3. **Build.** One implementer per task works in its own worktree and
-   writes a handoff; a fresh reviewer reruns its proofs; the task merges
-   when the review passes. The done rule runs after the merges, and one
-   more review reads the whole branch where there is more than one task.
-   Stops: a task sent back twice asks whether to allow another round, an
-   edit to the records after the plan's gate asks an amendment gate, and
-   the build's last question asks whether to go on to close.
-4. **Close.** The session writes `close.md` from the records: what each
-   statement became, what stayed unverified and the checks that are
-   yours. Its title and text are the pull request's.
+1. **Spec.** The session reads the repository, then asks what only you can
+   answer, in one dialog. `spec.md` holds the goal, the design and numbered
+   statements, each one behaviour with how it is checked. A bug is
+   reproduced and its root cause found first.
+2. **Spec review.** A fresh agent, the critic, reads the spec against your
+   request and the repository, and the session settles what it finds.
+3. **Approval.** You see the whole spec, and whether the change is small or
+   large, and answer yes or no. You can name the other size.
+4. **Plan and build.** See below.
+5. **Code review.** A fresh reviewer gets the spec and the diff, not the
+   conversation. It reruns the affected checks and each statement's test,
+   and reports what the diff holds that the spec does not cover.
+6. **Close.** `result.md` says what was built, what is unverified and what
+   you should check. It is also the pull request's text.
 
-A spike has only a question and no build: you meet the goal's stop, then it
-is answered in a scratch worktree and written into `close.md`. A bug adds
-the analysis and a failing test before its fix.
+| | Small, the default | Large |
+|---|---|---|
+| When | one run can carry it | one run cannot, or you ask for it |
+| Built by | the session | an implementer per task, each in its own worktree |
+| You also approve | nothing more | the plan with its tasks |
+| Reviewed | once | each task, then the whole branch where there are several |
+| Leaves | one commit | one commit per task, and one per later fix |
 
-Everything lands in `docs/changes/<date>-<name>/`: `change.md`, `plan.md`,
-`tasks/<id>/` with each task, its handoffs and reviews, a `log.md` and
-`close.md`. The plugin never pushes. Merging and pushing the change's
-branch are yours.
+A **spike** answers a question instead: you approve the question, and
+`result.md` holds the answer and its evidence, with no branch.
+
+The plugin never pushes; merging and pushing are yours. In a small change
+your own uncommitted files are left alone. A large one asks you to commit or
+put them away first.
+
+## Where the records are
+
+In `.audectra/changes/<name>/` in your checkout, ignored by git. A session
+that is cut off is taken up from there by the next one.
+
+To keep the spec and the result of every change, name a place in your
+`CLAUDE.md` or the repository's `AGENTS.md`, for example:
+
+```text
+Change records are kept in docs/changes/.
+```
 
 ## How it works
 
-- **The engine** is the command `audectra-change` in `bin/`, written in
-  Python. Skills call it, agents never do. `status` says where the branch
-  stands, `check` validates a record against its template, `digest` prints
-  what a gate's yes covers, `next` says what the build does next, `log`
-  records an event and `done` runs the done rule.
-- **Skills** come in three sorts: one command you type (`open`), the stage
-  skills the session runs (shape, plan, build, close) and the bars, which
-  state what a record or a run must hold (the change, the evidence, the
-  commit, the implementation, the review and the guideline bar).
-- **Agents** are the implementer, the senior implementer for tasks that
-  write guidelines, the reviewer and the critic. Each task runs in its own
-  worktree, with a fresh implementer and a fresh reviewer that reruns every
-  proof itself. A change is one task unless one run cannot carry it.
-- **Templates** under `templates/` own the shape of every record, and the
-  engine checks a record against its template.
-- **The log**, `log.md`, is the one source of where a change stands. A new
-  session reads it and resumes where the last one stopped.
+- **Skills** are what the session and the agents read: `open`, the one
+  command you type; `large-stage`, which plans and drives a large change;
+  and the bars, which say what a spec, a proof, a commit, a review or a text
+  for agents must hold.
+- **Agents** are the critic, the reviewer and two implementers. The senior
+  implementer takes the tasks that write text an agent reads.
+- **The engine**, the command `audectra-change` in `bin/`, drives a large
+  build: which agent starts next, what each one is told, when a task merges
+  and how a cut-off build goes on. A small change does not use it.
+- **Templates** under `templates/` own the shape of every record.
 
 ## How it differs
 
 By approach, whatever else you use:
 
-- Workflow rules written only as prompt text drift, and nothing notices.
-  Here a tested engine holds the mechanics, and prose holds only judgement.
-- Hand-overs held in a conversation are lost with it. Here each crosses in
-  a committed file, so a cut-off session resumes.
-- Review at the end, or by the writer, finds problems late or not at all.
-  Here a fresh reviewer reruns each task's proofs before it merges.
-- A question at every step trains you to click yes. Here a few gates each
-  show what their yes covers.
-- One agent per role needs its own knowledge each time. Here a change is
-  one task unless it is larger than a run can carry, and knowledge travels
-  in skills.
+- One process for every change is too heavy for small ones, and so it gets
+  skipped. Here the size follows the spec, and only the spec, your approval
+  and the fresh review are always there.
+- Review by the writer finds little. Here the spec and the code are each
+  read by an agent that did not write them.
+- A question at every step trains you to click yes. Here a small
+  change asks once for answers and once for approval, with the whole spec
+  in view.
+- Hand-overs held in a conversation are lost with it. Here each is a file.
+- Workflow rules written only as prompt text drift. Here what several agents
+  need coordinated is tested code.
 
 ## Install and requirements
 
@@ -106,9 +109,8 @@ By approach, whatever else you use:
 /plugin install audectra-change@audectra
 ```
 
-It needs Python 3.10 or later and Git on the machine; on Windows, Git for
-Windows with its bash. Start a change with `/audectra-change:open` and
-describe it.
+It needs Git, on Windows Git for Windows with its bash, and for a large
+change Python 3.10 or later.
 
 ## For contributors
 
