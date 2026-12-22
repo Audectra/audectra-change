@@ -58,8 +58,27 @@ A **spike** answers a question instead: you approve the question, and
 `result.md` holds the answer and its evidence, with no branch.
 
 The plugin never pushes; merging and pushing are yours. In a small change
-your own uncommitted files are left alone. A large one asks you to commit or
-put them away first.
+your own uncommitted files are left alone. A large one asks you to stash
+them or commit them on another branch first.
+
+**Changing your mind** is fine at any time: say so, also while agents are at
+work. The session shows what would change in the spec and asks before it is
+built. Feedback after the close reopens the change as long as its branch is
+unmerged: type it after `/audectra-change:open`, in a new session too.
+
+## What it costs
+
+Two runs on Claude Opus 5.6, each a single measurement:
+
+| | Small: a README | Large: a stock journal with a command and a web page |
+|---|---|---|
+| From request to close | 14 minutes, 6 of them a test suite | 20 minutes, with two requirements changed on the way |
+| Asked of you | 2 question dialogs, 1 approval | 1 question dialog, 2 approvals, and 1 for each change |
+| Agent runs | 2 | 10 |
+| Commits | 1 | 3 |
+
+For an edit you could describe in one line and check at a glance, a plain
+session is quicker.
 
 ## Where the records are
 
@@ -111,6 +130,10 @@ By approach, whatever else you use:
 
 It needs Git, on Windows Git for Windows with its bash, and for a large
 change Python 3.10 or later.
+
+**Coming from 0.1.0:** finish an open change with 0.1.0 before you update.
+Version 0.2.0 does not take up changes from `docs/changes/`; the folders
+there stay as they are.
 
 ## For contributors
 
