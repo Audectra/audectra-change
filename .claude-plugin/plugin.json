@@ -1,7 +1,7 @@
 {
   "name": "audectra-change",
-  "version": "0.1.0",
-  "description": "Takes one engineering change from a sentence to a reviewed branch in one session: shape, plan, build, close. An engine drives what is mechanical, skills hold only judgement and the user only decisions. Every hand-over is a written file, and a fresh reviewer reruns each task's proofs before it is merged.",
+  "version": "0.2.0",
+  "description": "Takes one engineering change from a sentence to a reviewed branch in one session. The user approves a written spec that a fresh agent has reviewed, and a fresh reviewer reads the code. The session builds a small change itself and leaves one commit; a large one is split across several agents, driven by an engine.",
   "license": "MIT",
   "author": {
     "name": "Audectra",
