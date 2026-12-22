@@ -18,7 +18,8 @@ run `audectra-change next --resume`, which knows where the build stands.
 ## Plan
 
 The user's checkout is clean while a large change is built: ask them to
-commit or put away their own work first. Create the branch, named as
+put their own work away first, committed on another branch or stashed, never
+on the change's. Create the branch, named as
 the records' folder, from the spec's base, unless it exists. Write `plan.md`
 from `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
 
@@ -97,7 +98,7 @@ it, is made in `spec.md`, `plan.md` or a `task.md`, never in their approved
 copies; only the gate's log line may change those. Run the checks, show the difference and ask. On the yes, run
 `audectra-change log gate gate=amendment`; on a no, put the approved copy
 back. Then `audectra-change next <task>` for each agent that returned
-meanwhile, or bare `next`.
+meanwhile, or the call the `wait:` line names, or bare `next`.
 
 A statement changed after its task was built needs no new task: the engine
 starts a fix-up for it, and the gate's line names it. A new statement goes

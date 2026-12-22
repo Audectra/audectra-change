@@ -24,7 +24,8 @@ is the answer, and with no request and only one open, take that one up
 without asking. Before you leave an unfinished change, commit its own files
 on its branch and note in `plan.md` that the commit is unfinished; the build
 later amends it. A large change has nothing to commit. A dropped change gets a `result.md` that says so, and its
-branch stays the user's.
+branch stays the user's. A request that is feedback on a change with a
+`result.md` whose branch is unmerged reopens that one, as Close says.
 
 **Taking one up**, go on from what the files and the branch show, never
 from memory:
@@ -93,7 +94,9 @@ the other size. Write it into the spec.
 On the yes, copy `spec.md` to `approved.md`. From here on, a change to the
 goal, a statement or a decision, whoever asks for it, is made in `spec.md`,
 shown as a difference and asked before it is built; on the yes, copy again,
-on a no, put `approved.md` back over `spec.md`.
+on a no, put `approved.md` back over `spec.md`. Once a large change's plan
+is approved, `audectra-change:large-stage` says how, and you copy nothing by
+hand: the engine would miss the change.
 
 **Large** is a change one run cannot carry, or one the user wants built
 that way. One run carries a feature across several projects with its tests,
@@ -148,7 +151,7 @@ them to commit it or put it away first.
 
 **A build that proves too big** for one run stops. Tell the user, and ask
 whether to commit the work as the base for a large change or to discard the
-change's own files. Either way write `size: large` into `spec.md` and open
+change's own files, with its commit where there is one. Either way write `size: large` into `spec.md` and open
 `audectra-change:large-stage`, whose gate shows that difference.
 
 ## 6. Close
@@ -164,13 +167,16 @@ Where the user's `CLAUDE.md` or the repository's `AGENTS.md` names a place
 for change records, copy `spec.md` and `result.md` there, in a folder of
 the change's name. Where that place is in the repository, amend the commit
 with them, a large change's last one; a spike has no commit, so leave them uncommitted and say so.
-Where none is named, copy nothing and do not ask.
+Where none is named, copy nothing and do not ask. The records' own
+`result.md` is written last, after that: it marks the change closed.
 
 Tell the user what was built, what is unverified, what to check, and the
 branch it is on. Never push: merging and pushing are theirs.
 
-**Feedback reopens the change** while its branch is unmerged: remove
-`result.md`, go on from the phase the feedback touches, and amend the
+**Feedback reopens the change** while its branch is unmerged: write
+the feedback into `plan.md` under Progress, for a large change as an
+amendment or a fix-up, then remove `result.md`, since a session cut off now
+leaves only the files. Go on from the phase the feedback touches, and amend the
 commit, or add one where the branch is already pushed.
 
 ## A spike
