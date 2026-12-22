@@ -5,316 +5,268 @@ against. The numbers in brackets name the lessons a part rests on.
 
 ## Goal and vision
 
-- **Goal:** carry one engineering change from a sentence to a reviewed
-  branch, interactively, in one session, with few gates that the user
-  actually reads.
+- **Goal:** an engineer uses the plugin for any change, because a small one
+  costs minutes, a few questions and one commit. A large one can still be
+  split across several implementers. In both, mistakes are caught in the
+  spec or by a fresh reviewer before the work reaches the engineer's main
+  branch.
 - **Vision:** no two runs share memory, so everything a later run needs
   crosses in a written file. The plugin is the bar on what crosses each
-  hand-over.
+  hand-over, and it has no more hand-overs than the change needs.
 
-The engine holds what is mechanical, the skills hold judgement, and the user
-holds only decisions.
+Every change goes through the same phases. Its size decides who builds it
+and what drives the build, never whether it has a spec or a fresh review.
 
 ## Lessons it rests on
 
 | # | Lesson |
 |---|---|
 | 1 | Hand-overs are where work goes wrong. A fresh reader that reruns the proofs catches real defects: an encoded path past the sign-in check, a database the server could not write, tests green with the code taken out, a suite failing one run in six. |
-| 2 | A question at every step reads as noise: in a walk the user came to read per-review questions as edges that did not matter. That a gate is read only when it shows what its yes covers is the plugin's principle, not a measured result. |
-| 3 | A copy goes stale, and a run then builds to a text nobody approved. Each fact has one owner. |
+| 2 | A question at every step reads as noise: in a walk the user came to read per-review questions as edges that did not matter. That a question is read only when it shows what its yes covers is the plugin's principle, not a measured result. |
+| 3 | A copy goes stale, and a run then builds to a text nobody approved. Each fact has one owner; the one copy there is, of what the user approved, exists to be compared with. |
 | 4 | A record of *what* the product does duplicates the tests and decays. The *why* is in no test, and it is recorded only where an alternative was weighed: a record that rejects nothing is a second record that drifts. |
-| 5 | Rules written as skill text are followed unreliably, and less as they grow. A walk's session skipped a message its skill required; rules drift between skills that depend on each other; in an earlier version about 3,200 lines of skill text came from 77 decisions in under two weeks, about a third of them citing a finding from a run. |
-| 6 | Deterministic logic written as prose is a state machine nobody tests. In an earlier version the build's recovery rules alone took 211 lines. Another agent system moved its driver, hooks and audit from scripts into tested, typed code. |
-| 7 | Checkers fail quietly too. One check caught 42 of 235 bad names; another read clean behind a suppression that could never fire again, and removing one line produced 202 findings. Errors and warnings are counted apart, because a number that only goes up is a number nobody reads. |
-| 8 | A hook pays off only where a tool-call mistake would otherwise be silent. A write guard fails closed only where a kernel sandbox covers the shell. A PreToolUse refusal reaches the model as tool output, so it describes. In Claude Code a PreToolUse matcher matches the tool name, a plugin's agents carry no hooks of their own, and a sub-agent starts in the session's directory, where `cd` does not persist between its commands. |
+| 5 | Rules written as skill text are followed unreliably, and less as they grow. In an earlier version about 3,200 lines of skill text came from 77 decisions in under two weeks, about a third of them citing a finding from a run. |
+| 6 | Deterministic logic written as prose is a state machine nobody tests. In an earlier version the build's recovery rules alone took 211 lines. |
+| 7 | Checkers fail quietly too. One check caught 42 of 235 bad names; another read clean behind a suppression that could never fire again. |
+| 8 | A hook pays off only where a tool-call mistake would otherwise be silent. In Claude Code a PreToolUse matcher matches the tool name, a plugin's agents carry no hooks of their own, and a sub-agent starts in the session's directory, where `cd` does not persist between its commands. |
 | 9 | Documents grow out of proportion: about 40,000 words of documents for about 23,000 of code and tests in one walked change. The session reads about as many tokens as all its agents together. |
-| 10 | A view gets built with data and no other state unless its states are named. A picture helps a person decide; the text carries the decision. A render check sees errors and overflow; the session itself looks at every screenshot for layout and wording. |
-| 11 | The state a cut-off run leaves is unknowable; it is started again from a point that can be seen. The restart consumes no attempt, and recovery is bounded. |
-| 12 | An unscoped second review pass does not converge: it found 18, 16 and 18 new rows in turn. Findings live in the file the next run reads, and each says what would satisfy it. |
-| 13 | Small work skips heavy process. The floor that caught the real defects is a statement, its test and a fresh review. One run without the plugin carried in 12 minutes a feature that a walk split into three tasks and took 114 minutes over, and each failed three of the same 13 probes. |
+| 10 | A view gets built with data and no other state unless its states are named. |
+| 11 | The state a cut-off run leaves is unknowable; it is started again from a point that can be seen, and recovery is bounded. |
+| 12 | An unscoped second review pass does not converge: it found 18, 16 and 18 new rows in turn. Findings live in a file, and each says what would satisfy it. |
+| 13 | A process of one size is not used for small work. A request for a README took the version before this one 83 minutes, 11 question dialogs and 43 commits. The floor that caught the real defects is a statement, its test and a fresh review. |
+| 14 | A rule to reread a file is not followed: told to reread its spec, a session read it in the same call that wrote it. A second look comes from a fresh reader, or it does not happen. |
 
 ## The workflow
 
-One entry, `open`, then four stages: **shape → plan → build → close**.
+The user types one command, `open`. The phases are **spec → spec review →
+approval → plan → build and code review → close**, and the session names the
+kind itself: a **feature**, a **bug** or a **spike**.
 
-The only choice at the start is the kind: **feature**, **bug** or **spike**.
-Everything else is derived from what the files show, so nothing depends on an
-early guess, and a change that grows or shrinks needs no rule of its own.
-(2, 9, 13)
+| | Small | Large |
+|---|---|---|
+| When | the default | one run cannot carry it, or the user asks for it |
+| Plan | a few lines, no question | tasks, with a gate |
+| Who builds | the session, on the change's branch | an implementer per task, each in a worktree |
+| Code review | one fresh reviewer | one per task; one of the whole branch where there are several |
+| Engine, Python | not used | drives the build |
+| Commits | one | one per task, one per merged fix-up |
 
-| What | When |
-|---|---|
-| the design gate | when `change.md` introduces a new component, before its statements are written |
-| the critic, a fresh agent that reads `change.md` | once, before the plan's gate, on every feature and bug |
-| an integration review | when the plan has more than one task |
-| an analysis, and its failing test first | kind bug; a bug that proves to be a feature changes the kind in `change.md`'s frontmatter, not in the log, and its analysis is replaced by a design |
-| shape and close only: no plan, no build, no gate but the goal; any code it writes is thrown away | kind spike |
+The size is named with the spec in hand, never guessed at the start. That
+parts could be built side by side does not make a change large: one run
+carries a feature across several projects, and each task more costs an
+implementer and a reviewer. (9, 13)
 
-On a feature or a bug, the stops the user always meets are the goal, the
-plan's gate and the build's last question; on a spike, only the goal. The
-design gate, a task at its cap and an amendment come only where the files
-call for them.
+- **Spec.** The session reads the repository first, then asks in one dialog
+  what only the user can answer, starting with the goal. `spec.md` holds the
+  request, the goal, the design, the statements and the decisions that chose
+  between alternatives.
+  - A statement is one behaviour, numbered, with how it is checked.
+  - A gap that happens in real use, loses data or cannot be undone is
+    settled in a statement. Where several come from one choice, the simpler
+    design without it is looked for first.
+  - A bug adds its reproduction and root cause; one whose reproduction shows
+    the code doing what was intended is a feature.
+  - A view has a sketch in text and every state it can reach.
+    (1, 3, 4, 10)
+- **Spec review.** The critic, a fresh agent, gets the request and the
+  spec's path and nothing else, so it reads what the file says and not what
+  the session meant. It judges the product described, never the file. It
+  reads once. (1, 12, 14)
+- **Approval.** The session shows the whole spec and its size in its
+  message, and ends on one plain yes or no question: a dialog would hide
+  what the yes covers. The user can name the other size. On the yes the spec
+  is copied to `approved.md`; from then on a difference between the two is
+  shown and asked before it is built. (2, 3)
+- **Plan, build and code review, small.** `plan.md` is a few lines: the
+  change's own files, the checks its diff can affect, and the progress a new
+  session starts from. The session builds and commits its own files by name.
+  The reviewer works on that commit in a scratch worktree, reruns the checks
+  and also reports what the diff holds that the spec does not cover, since
+  whoever built it also had the conversation. Fixes amend the commit. A
+  second review runs only where a fix changed behaviour, and what it still
+  finds goes to the user. (1, 12, 13)
+- **Plan, build and code review, large.** The skill `large-stage` takes over
+  after the approval, below.
+- **Close.** `result.md` says what was built, what is unverified and what
+  the user should check; it is also the pull request's text. Nothing is
+  pushed. Feedback reopens the change while its branch is unmerged.
 
-**A gate shows what its yes covers in the question itself.** Each gate's
-options carry a short summary of what the yes covers; the full list sits in
-the session's message before the question; the engine's `digest` prints
-both. The question cannot be asked
-without the summary showing, so it cannot be skipped the way a walk's
-session skipped the message. Option previews are no way around this: not
-every client shows them. (2, 5)
+A spike has a question for a spec. It takes the approval and no spec review,
+branch or code review; the session answers it in a scratch worktree, and
+`result.md` holds the answer and its evidence.
 
-- **shape** is one file, `change.md`: the goal, confirmed first; the target
-  design; the gaps; each view with its states; the statements, one
-  behaviour each, with a slug and how it is checked.
-  - The design is questioned while it can still change: its gaps are listed
-    before its gate, and where several come from one choice, the simplest
-    design without it is worked out. The user chooses where the two trade
-    something, and the gate shows one design.
-  - A gap that happens in real use, loses data or cannot be undone is a
-    statement, never only listed. One that no design can close is listed
-    with why none can. The session names it at the plan's gate, with
-    whatever the user had approved or chosen that is gone since.
-  - An answer that chose between alternatives is recorded word for word:
-    the question, the options, the choice and the user's words.
-  - Every answer is applied at once everywhere it lands; the session
-    searches for each place that cites the slug or the view.
-  - The critic reads the whole
-    file before the plan's gate, and its findings are settled in the file:
-    what it lacks, and what it holds that neither the goal nor the bar
-    needs.
-    (1, 3, 4, 10, 12)
-- **plan** is `plan.md` on every kind but spike: the done rule as commands
-  with their setup, the facts with their evidence or marked unverified, the
-  review skills the repository or a plugin brings, if any, and the list
-  of task ids.
-  Each task's fields live only in its
-  `tasks/<id>/task.md`: tier, the tasks it waits for (`after`),
-  statements, files, tests retired, a contract with another task and what
-  the user decided that `change.md` does not say. It says what must hold,
-  never how the code does it, and writes no code. A change is one task
-  unless one run cannot carry it, and the plan is then a few lines; the
-  tier is `high` for a task that writes or changes a guideline, and
-  `standard` otherwise. Before its gate the engine's `check`, run
-  on `change.md`, `plan.md` and each `task.md`, not the session, checks
-  that every slug is unique, every statement is carried by a task, every
-  task has its tier and its files, and no two tasks that can run together
-  name the same file. (3, 6, 13)
-- **build** keeps its substance, and the engine drives it. The session runs
-  `next --resume` as the build's first call in every session, which also
-  prints every hold still open; `next <task>` when an agent returns,
-  naming the task it ran for, and once the user has resolved its hold in
-  the repository; and bare `next` after each answer the build asks for,
-  either answer of the cap included, and after `done`; it does what each
-  call prints.
-  - it starts only on a clean tree: `next --resume` stops on uncommitted
-    work of the user's before anything runs;
-  - one worktree per task; a fresh implementer and a fresh reviewer that
-    reruns every proof; findings with a bar;
-  - tasks whose `after` tasks are all merged run together;
-  - `next` prints each brief: the records the agent reads, by path, the
-    last handoff and review, the plan's review skills, the template of
-    the file it writes, and the task's scope. Apart from the scope,
-    generated afresh from `task.md` each time it is printed, a brief
-    copies nothing and is never committed (3);
-  - when an agent returns, `next` checks the file it wrote against its
-    template and sends a failing one back to the same agent; then runs
-    `git status` on the user's checkout and the task's worktree and holds
-    the task on anything unexpected; then takes every step that is due;
-  - no agent writes to the user's checkout: an implementer commits on its
-    task branch, and `next` commits a reviewer's review;
-  - a merge conflict holds its task, and the user resolves it on the task
-    branch, in its worktree;
-  - two reworks, then the user;
-  - once the tasks are through, a done rule that starts from a clean
-    checkout and records each command's exit code, then an integration
-    review where the plan has more than one task, run once (12);
-  - fix-ups after the last merge (a red done rule, an integration
-    review's `changes`, or the session's `fixup` line) form the task
-    `fixup`, on the `high` tier where a task of the plan is and
-    `standard` otherwise, with its own reviewer and the task cap;
-    the done rule runs again after each.
-- **close** writes `close.md` from the files; it is the pull request's
-  text. It says what each statement became, what is unverified, and which
-  checks are the user's. It never pushes. On a spike, `change.md` holds the
-  goal and the question the spike answers, and `close.md` the answer and
-  its evidence.
+**The user's work stays theirs.** A small change starts from a checkout as
+it is, uncommitted work included, and never commits, changes or discards a
+file it did not list as its own. A large one needs the checkout clean, since
+every merge moves it.
 
-## The engine (5, 6, 7, 9, 11)
+**The full test suite runs at most once in a small change**, after the
+review's fixes, and only where the repository asks for it or the affected
+checks cannot be told. In a large one it belongs to the done rule. No
+reviewer and no implementer runs it.
 
-What is mechanical is tested code that no session can bend: one command,
-`audectra-change`, in the plugin's `bin/`. Skills call it through the Bash
-tool, since the grant key names Bash; a call from PowerShell runs the same
-engine through the launcher's twin, below. Agents never call it.
-Only the entry's `status` cannot be skipped; a skipped
-`next`, `log gate` or `check` is what a walk reads for.
+## A large change
+
+The session plans and drives; it writes none of the code.
+
+- **The plan** is `plan.md`, with the done rule as commands, the review
+  skills the repository has, the expected agent runs and the task ids, and a
+  `tasks/<id>/task.md` per task: its tier, the statements it builds, the
+  files it may change, the tasks it waits for and the tests it retires. It
+  says what must hold, never how the code does it. As few tasks as carry the
+  change, split along a contract between the parts.
+- **The gate** shows the plan and every task whole. Its yes copies them
+  under `approved/`, and the engine and every brief read only the copies, so
+  an edit in progress reaches no agent before its own yes. (3)
+- **The build** is the engine's `next`: the session does what each call
+  prints. One worktree per task, a fresh implementer and a fresh reviewer
+  per round; tasks that wait for nothing unmerged run together; two reworks,
+  then the user.
+- **A merged task is one commit**, with the message its handoff gives. It is
+  made in the task's own worktree, whose setup a hook may need, and the
+  change's branch is then fast-forwarded to it. A conflict or a hook that
+  refuses it holds the task and leaves nothing in the user's checkout.
+- **After the last merge** the done rule runs in a fresh worktree, then one
+  review of the whole branch where there are several tasks. A red done rule,
+  a review asking for changes or a finding of the session's becomes a
+  fix-up, with its own reviewer and the same cap. (12)
+- **An amendment** is a change to the spec, the plan or a task after the
+  gate. No round starts while one is unanswered. A statement that changed
+  after its task was built becomes a fix-up, not a new task.
+
+**A small build that proves too big** stops. The user chooses whether its
+work is committed as the base the tasks start from or discarded.
+
+## The engine (5, 6, 7, 11)
+
+What is mechanical in a large build is tested code that no session can bend:
+one command, `audectra-change`, in the plugin's `bin/`. The session calls
+it, agents never do, and a small change never needs it: what is left there
+is one branch, one commit and one reviewer, which prose carries.
 
 | Command | What it holds |
 |---|---|
-| `status` | where the change stands: its stage and whether it is closed, each task's state, the holds, an amendment, a cut-off round, a worktree left behind; the entry runs it in a load-time line, so it cannot be skipped |
-| `check <file>` | a record against its template, and the rules across records |
-| `digest <gate>` | what a gate's yes covers: the full list for the message and a short summary for the options |
+| `check <file>` | a spec, plan, task, handoff or review against its template, and the rules across them: every statement carried by a task, no two tasks that can run together naming the same file |
 | `next [<task>] [--resume]` | the build: it closes a returned run, takes every step that is due and prints each brief |
-| `log <event>` | one line of the log, committed; `opened` also creates the change's branch and folder |
+| `log gate …`, `log fixup …` | what the session decides or the user answered: the plan's gate, an amendment, a task at its cap, a fix-up. The first two copy what was approved |
 | `done` | the done rule, in a fresh worktree of the change branch's tip |
 
-- **The launcher.** `bin/audectra-change` is a bash script, since a
-  skill's load-time line runs in bash. It runs the Python entry under
-  `engine/` with the first of `python3` and `python` that is 3.10 or
-  later, and passes every argument and the exit code through; without one
-  it says the plugin needs Python 3.10 or later. Its twin,
-  `bin/audectra-change.ps1`, does the same for a call from PowerShell,
-  Windows PowerShell 5.1 included: PowerShell finds it first, where it
-  would hand the extensionless launcher to Windows to open and wait on a
-  dialog nobody sees.
-- **The grant key.** Every skill that calls the engine carries
-  `allowed-tools: Bash(audectra-change *)`: without it auto mode replaces
-  a load-time line by a note the session skips, and default mode refuses
-  to load the skill.
-- **The lock.** `next` and `log` hold an exclusive lock in the
-  repository's git directory for the whole call, and `done` for its log
-  write, so two calls at once take turns.
-- **`done` is the one long call.** The build skill runs it in the
-  background, since a done rule can outlast the Bash tool's limit. It
-  runs each command in bash, on Windows Git Bash beside `git.exe` and
-  never WSL's, which would run the rule in Linux.
-- **Templates own the shapes.** Each record's shape has one owner, a
-  template in the plugin's `templates/`. A skill or a brief names it by
-  path and never restates it; `check` parses the same shape, and a test
-  proves each template parses. (3)
-- **The engine owns the log.** `log.md` holds one line per event,
-  `<time> | <event> | <task or -> | <key=value …>`, appended and committed
-  by the engine; it is the one source of where a change stands. `log`
-  writes only the events the session is the writer of, so the session
-  cannot write what `next` or `done` decides. The session logs `opened`
-  from the entry, `stage` as each stage hands on (the last one is the
-  change's stage), `gate` on each yes, the critic's `run` once it returns,
-  `fixup` for a finding it makes after the build, and `closed` from
-  close; `next` and `done` log the rest. A gate's yes is a `gate`
-  line naming the commit it approved, and `log gate` refuses while the
-  change folder holds uncommitted changes. Cost is counted from the `run`
-  lines, in runs per tier.
-
-Two rules `status` and `next` hold:
-
-- **Amendment.** After the plan's gate, a `change.md`, `plan.md` or
-  `task.md` that differs from the commit of the last `plan` or `amendment`
-  gate is an amendment. `status` shows it, its gate shows the diff and is
-  asked once, and `next` starts no round while one is open.
-- **Restart (11).** `next --resume` starts a round cut off mid-run again
-  and never repairs it: its worktree is discarded and its task branch
-  reset to the commit its `run` line names, and the round keeps its
-  number; its output says so, with that commit. Nothing on the user's
-  checkout or the change branch is ever
-  discarded. The restart consumes no attempt; a round cut off twice goes
-  to the user.
-
-## No hooks (8)
-
-Lesson 8's condition leaves none. The engine's `next`, not the session,
-runs `git status` on the user's checkout and the task's worktree after
-each agent returns and holds the task on anything unexpected, so a stray
-write is caught loudly, whether an edit or the shell made it, and since the
-build starts on a clean tree no work of the user's can be lost. A missing
-or malformed handoff or review is caught by `next`'s check of the returned
-file. A PreToolUse guard could not be scoped to the plugin's agents anyway,
-and it would not see the shell.
-
-## Views (10)
-
-- **The change file owns each view:** a sketch in text and every state.
-- **A mockup is only a decision aid.** When the user wants to see options
-  before choosing, the session renders HTML variants and looks at them in a
-  browser before showing them. The choice goes into the text; the mockups
-  stay out of git.
-- **After the build,** the built views are captured at the named widths, in
-  each state that can be reached. The session looks at every capture and
-  logs what it can fix as a `fixup`, which `next` takes as a round of the
-  task `fixup`. Only what it cannot judge is listed among
-  the user's checks. The images stay out of git.
-- **With no browser,** the session says so, and those checks stay the
-  user's, by hand.
+- **The log**, `log.md`, is a plain file among the records, one line per
+  event, written by the engine only. With git, it is where a build stands.
+- **When an agent returns**, `next` checks the file it wrote and sends a
+  failing one back to the same agent. It then runs `git status` on the
+  user's checkout and on the task's worktree and holds the task on anything
+  unexpected, so a stray write is caught loudly.
+- **A cut-off session.** `next --resume` starts a round that was cut off
+  again and never repairs it: its worktree is discarded, its record removed
+  and its branch reset to the commit the run started from. A round cut off
+  twice goes to the user. A task's commit is logged before the branch moves
+  to it, so a merge cut off anywhere is taken up without a second one.
+- **The lock.** `next` and `log` hold a lock in the repository's git
+  directory for the whole call, and `done` for its log write.
+- **`done` is the one long call**, run in the background. It runs each
+  command in bash, on Windows Git Bash beside `git.exe` and never WSL's,
+  which would run the rule in Linux.
+- **The launcher.** `bin/audectra-change` is a bash script that runs the
+  engine with the first of `python3` and `python` that is 3.10 or later. Its
+  twin, `bin/audectra-change.ps1`, does the same from PowerShell, which
+  would otherwise hand the extensionless launcher to Windows to open and
+  wait on a dialog nobody sees.
+- **Templates own the shapes.** Each record's shape has one owner in
+  `templates/`. A skill or a brief names it by path and never restates it,
+  and `check` parses the same file. (3)
 
 ## Records (3, 4)
 
-Committed on the branch, under `docs/changes/<date>-<name>/`:
+In the user's checkout, under `.audectra/changes/<name>/`, `<name>` being
+also the change's branch:
 
 ```text
-change.md      goal, kind, target design, views and their states,
-               statements, decisions that weighed alternatives,
-               the critic's findings
-plan.md        done rule, facts, review skills,  (not for a spike)
-               task ids
-tasks/<id>/    task.md  handoff.md  review-<n>.md
-log.md         one line per event, all stages
-close.md       the pull request's title and text
+spec.md        the draft: request, goal, design, statements, decisions
+approved.md    its copy, as the user approved it
+plan.md        the plan; a small change's progress
+review-<n>.md  a small change's code reviews
+result.md      the pull request's text; a change without one is open
+               and for a large change:
+approved/      the plan and the tasks, as approved
+tasks/<id>/    task.md  handoff-<n>.md  review-<n>.md
+log.md         one line per event of the build
+worktrees/     the engine's worktrees
 ```
 
-Two task ids are reserved: `integration`, whose folder holds only its
-reviews, and `fixup`, the fix-ups after the last merge, whose folder holds
-handoffs and reviews and no `task.md`.
+Two task ids are reserved: `integration`, the review of the whole branch,
+and `fixup`.
 
-Across changes, nothing records *what* the product does; the tests own that.
-The *why* stays findable: `shape` searches earlier change folders for
-decisions about the same area and shows them as dated history, never as
-requirements.
+- `.audectra/changes/` holds its own `.gitignore`, so git never sees the
+  records and the log holds only the user's work. The rest of `.audectra/`
+  is free for other plugins.
+- **A named place.** A line in the user's `CLAUDE.md` or the repository's
+  `AGENTS.md` can name a place to keep them. Close then copies `spec.md` and
+  `result.md` there, into the change's commit where that place is in the
+  repository. Without one, nothing is copied and nothing is asked.
+- Nothing records *what* the product does; the tests own that.
+
+## Text an agent reads
+
+A change to a skill, an agent file, an `AGENTS.md` or a `CLAUDE.md` holds to
+`guideline-bar`. A rule is written only for a failure seen, a decision of
+the user or a fact its reader cannot know. The change is proven once, as a
+whole: one realistic task, run by a fresh agent on the old text before the
+approval and on the new text after the build, outside the repository, where
+neither the records nor the new text can be found. The reviewer judges both
+transcripts and repeats neither. What the task did not exercise is reported
+as unproven. (5, 9)
 
 ## Other functions
 
-1. **Work items.** `open <id or link>`. With a tracker connector, the item's
-   text becomes the request word for word. The id goes in every commit's
-   footer; nothing is posted back unless the user asks.
-2. **Cost.** A forecast in runs per tier at the plan's gate, and the runs
-   taken in `close`, both from the log.
-3. **Repository rules.** The reviewer grades against the repository's
-   `AGENTS.md` or `CLAUDE.md`. Stack-specific rules come as an extra review
-   skill that the plan names and each brief names again, to the
-   implementer and the reviewer alike, so a written line decides, not a
-   judgement made at the time. The repository or another plugin brings
-   it; this plugin ships one, for guidelines.
-4. **Lessons into `AGENTS.md`.** `close` proposes a rule only for a
-   pattern.
-5. **Guidelines.** A change that writes text an agent reads (a skill, an
-   agent file, an `AGENTS.md` or a `CLAUDE.md`) holds to a bar of its own,
-   which the plan names among its review skills. A statement about such
-   text is what its reader does, proven by fresh headless runs in a
-   worktree with the project's settings only: three on the old text before
-   the plan's gate, at most one passing, and three on the new by the
-   implementer and again by the reviewer, all passing. What no run can
-   show, a question to the user among it, is the user's check.
+- **Work items.** `open <id or link>`: the item's text is the request, and
+  its id goes in the commit's footer. Nothing is posted back.
+- **Repository rules.** The reviewer grades against the repository's
+  `AGENTS.md` or `CLAUDE.md`. Rules for its stack come as review skills that
+  a large change's plan names and each brief passes on.
+
+## No hooks (8)
+
+In a large build `next` checks the user's checkout and the worktree after
+each agent returns, however a stray write was made, and starts only from a
+clean tree, so no work of the user's can be lost. A PreToolUse guard could
+not be scoped to the plugin's agents and would not see the shell.
 
 ## Not taken
 
 | Idea | Why not |
 |---|---|
-| A track chosen at the start (small, standard, architectural) | an early guess; a change that grows loses its reader. The kind is chosen, the rest derived |
-| Every answer recorded word for word | lesson 4: a record that rejects nothing is a second record |
-| A PreToolUse guard on the agents' writes | lesson 8: it cannot be scoped to the plugin's agents and does not see the shell; `next`'s `git status` after each agent catches a stray write loudly |
-| A SubagentStop check of the returned file | its input names no task; `next` checks the file anyway |
-| A recorder of tokens per agent | no lesson asks for it; the stop input carries no tokens, and the session's own half of the cost would be missing |
-| Screenshots committed into `close.md` | binaries for every state and width; the session judges them, and lists only what it cannot |
+| Records committed on the branch | in the version before this one they were most of the log; a named place keeps the two files worth keeping |
+| One process for every size | lesson 13 |
+| A size chosen at the start | a guess before anything was read; it is named with the spec, and a build that proves too big changes it |
+| The engine for a small change | Python and a build's bookkeeping for one commit, with nothing to coordinate |
+| Several runs each way for every rule of a guideline | more runs than the rest of the change took; one comparison of the whole, and three runs only for a rule whose miss loses data |
+| A rule to reread one's own file | lesson 14 |
+| Every answer recorded word for word | lesson 4 |
 | A living spec merged at close, or an ADR per decision | lesson 4 |
-| A gate after every stage | lesson 2 |
-| A Stop hook on the main session | it fires at the end of every turn, not at a gate |
+| A gate after every phase | lesson 2 |
+| A PreToolUse guard on the agents' writes, a SubagentStop check of the returned file | lesson 8; `next` checks both |
 | A hook denying `git push` | the plugin never pushes |
-| Moving finished changes to an archive folder | every path a change's files cite would break |
-| An agent per role (backend, frontend, devops, guidelines) | they would differ only in knowledge, which a skill carries; one feature often crosses them, and a change is one task |
-| A kind for guidelines | one change can touch code and a guideline, and the kind would be an early guess |
+| An agent per role (backend, frontend, devops) | they would differ only in knowledge, which a skill carries |
 | Evals as a guideline's proof | an eval loads no `AGENTS.md`, compares with no plugin rather than with the old text, and refuses a shell on Windows |
-| An engine in bash | no parser for the records, three awk dialects, and bash 3.2 on macOS |
-| An engine in PowerShell 7 | a language models write less reliably than Python, a second one beside `tools/`, and an install on Linux, WSL and macOS for the plugin alone |
+| An engine in bash or PowerShell | no parser for the records and bash 3.2 on macOS; an install on Linux and macOS for the plugin alone |
 
 ## Costs
 
-- **Stricter formats:** a session that writes free prose into a table cell
-  breaks the shape `check` parses. That is the price of shapes that can be
-  checked.
-- **Python 3.10 or later on every machine** that runs the plugin, and on
+- **Records are in one clone only:** a deleted clone loses them, unless a
+  place is named. No earlier change is searched for its decisions.
+- **A small build is not proven to have used only the spec:** the session
+  also has the conversation, and the reviewer has to catch the difference.
+- **One run each way for agent text** can mislead, since an agent varies
+  from run to run.
+- **Python 3.10 or later** on a machine that builds a large change, and on
   Windows Git for Windows with its bash.
-- **The grant key** in every skill that calls the engine.
 - **No claude.ai or Cowork:** neither installs a plugin that has a `bin/`.
 
 ## Open points
 
-- **Not yet probed:** whether a browser is available for screenshots;
-  whether answering the question tool ends a skill's grant.
+- **Not walked yet:** a spike, a change to text an agent reads, feedback
+  after close, a second code review, a small build that proves too big, and
+  in a large build a rework, a fix-up, an amendment, a conflict, a refusing
+  hook and the cap. The engine's part of the last six has tests.
 - **Untested:** macOS.
