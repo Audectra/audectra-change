@@ -20,7 +20,8 @@ end: a change without one is open.
 
 Look there first. Where a change is open, ask which to take up, whether to
 drop one, or whether to start the new one; a request that plainly names one
-is the answer. Before you leave an unfinished change, commit its own files
+is the answer, and with no request and only one open, take that one up
+without asking. Before you leave an unfinished change, commit its own files
 on its branch and note in `plan.md` that the commit is unfinished; the build
 later amends it. A dropped change gets a `result.md` that says so, and its
 branch stays the user's.
