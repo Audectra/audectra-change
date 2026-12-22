@@ -67,7 +67,7 @@ class LauncherTests(LauncherCase):
                 path = self.fake_python(name, script)
 
                 # Act
-                result = self.launch("status", env={**os.environ, "PATH": str(path)})
+                result = self.launch("next", env={**os.environ, "PATH": str(path)})
 
                 # Assert
                 self.assertIn("needs Python 3.10 or later", result.stderr)

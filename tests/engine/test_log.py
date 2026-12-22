@@ -63,7 +63,7 @@ class LogEventTests(RepositoryCase):
 
     def test_log_refuses_as_the_engines_to_write(self):
         cases = [("returned", "next"), ("held", "next"), ("merged", "next"), ("restart", "next"),
-                 ("finished", "next"), ("done-rule", "done")]
+                 ("done-rule", "done")]
         for event, writer in cases:
             with self.subTest(event):
                 # Act

@@ -26,7 +26,7 @@ SESSION_EVENTS = {
     "closed": ([], []),
 }
 ENGINE_EVENTS = {
-    "returned": "next", "held": "next", "merged": "next", "restart": "next", "finished": "next", "done-rule": "done",
+    "returned": "next", "held": "next", "merged": "next", "restart": "next", "done-rule": "done",
 }
 ARGUMENT = re.compile(r"([a-z][a-z-]*)=(.*)")
 

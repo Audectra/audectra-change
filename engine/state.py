@@ -1,7 +1,6 @@
 """Where a change stands, read from its log and from git, never from what a
 session remembers."""
 
-import os
 from dataclasses import dataclass
 
 from core import join
@@ -12,7 +11,6 @@ from plan import done_steps, review_verdict
 @dataclass
 class TaskState:
     task: str
-    state: str
     hold: str
     hold_kind: str
     open_run: object
@@ -33,7 +31,6 @@ def task_states(entries, task_ids):
             ids.append(task)
     states = []
     for task in ids:
-        state = "waiting"
         open_run = last_run = hold = hold_kind = None
         merged = stopped = returned = False
         for entry in entries:
@@ -41,33 +38,22 @@ def task_states(entries, task_ids):
                 continue
             if entry.event != "held":
                 hold = hold_kind = None
-            last = last_run.fields if last_run else {}
             if entry.event == "run":
                 # A fix-up is merged after each of its cycles, and runs again.
                 merged = returned = False
                 open_run = last_run = entry
-                state = f"{entry.fields.get('agent', '')} running, round {entry.fields.get('round', '')}"
             elif entry.event == "returned":
                 returned = True
                 open_run = None
-                state = f"{last.get('agent', '')} returned, round {last.get('round', '')}"
             elif entry.event == "held":
                 open_run = None
                 hold = entry.fields.get("why")
                 hold_kind = entry.fields.get("hold")
-                state = f"held: {hold or ''}"
-            elif entry.event == "restart":
-                state = f"round {last.get('round', '')} restarting"
             elif entry.event == "merged":
                 merged = True
-                state = "merged"
             elif entry.event == "gate":
-                if entry.fields.get("choice") == "stop":
-                    stopped = True
-                    state = "stopped"
-                else:
-                    state = "one more round granted"
-        states.append(TaskState(task, state, hold, hold_kind, open_run, last_run, returned, merged, stopped))
+                stopped = stopped or entry.fields.get("choice") == "stop"
+        states.append(TaskState(task, hold, hold_kind, open_run, last_run, returned, merged, stopped))
     return states
 
 
@@ -150,22 +136,3 @@ def amendment(change, entries):
         return []
     return check_git(change.root, "diff", "--stat", gate.fields.get("commit", ""), "--", *amendment_paths(change)).output
 
-
-def left_worktrees(root, states):
-    """The directories under .worktrees/ that nothing will use again: a
-    task's merged or stopped since its last run, the done rule's, and the
-    integration review's when it has no open run or hold. Read from the
-    disk, not from git's list: a removal that fails on Windows leaves the
-    directory and drops it from the list."""
-    base = join(root, ".worktrees")
-    if not os.path.isdir(base):
-        return []
-    left = []
-    for name in sorted(os.listdir(base)):
-        if not os.path.isdir(join(base, name)):
-            continue
-        state = next((item for item in states if item.task == name), None)
-        done = state and (state.merged or state.stopped)
-        if name == "done" or done or (name == "integration" and not (state and (state.open_run or state.hold))):
-            left.append(f".worktrees/{name}")
-    return left

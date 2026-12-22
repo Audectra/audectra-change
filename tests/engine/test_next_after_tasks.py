@@ -138,7 +138,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
                       result.lines)
         self.assertEqual(self.integration_head(), tip)
 
-    def test_next_integration_approves_finishes_and_asks_the_last_question(self):
+    def test_next_integration_approves_closes(self):
         # Arrange
         self.complete_task("size")
         self.engine("done")
@@ -148,8 +148,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         result = self.integration_review("approve")
 
         # Assert
-        self.assertEqual(result.lines, ["ask last"])
-        self.assertEqual(self.events(self.change)[-1], "finished -")
+        self.assertEqual(result.lines, ["close", "  done rule: passed"])
         self.assertFalse((self.repository / ".worktrees" / "integration").exists())
         self.assertTrue((self.change.folder / "tasks" / "integration" / "review-1.md").exists())
 
@@ -220,24 +219,10 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(merged.lines, ["merged fixup", "run done"])
-        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(result.lines, ["close", "  done rule: passed"])
         self.assertEqual(self.events(self.change).count("run integration"), 1)
 
-    def test_next_called_again_after_finished_logs_finished_once(self):
-        # Arrange
-        self.complete_task("size")
-        self.engine("done")
-        self.engine("next")
-        self.integration_review("approve")
-
-        # Act
-        result = self.engine("next")
-
-        # Assert
-        self.assertEqual(result.lines, ["ask last"])
-        self.assertEqual(self.events(self.change).count("finished -"), 1)
-
-    def test_next_fixup_line_after_finished_reopens_the_build(self):
+    def test_next_fixup_line_after_close_reopens_the_build(self):
         # Arrange
         self.complete_task("size")
         self.engine("done")
@@ -280,11 +265,9 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         # Assert
         self.assertEqual(result.lines, [
             "hold integration: round 1 of the reviewer was cut off twice",
-            "  ask with digest cap integration: round starts it again, counted; stop skips it",
+            "  ask the user: round starts it again, counted; stop skips it. Then log gate gate=cap task=integration "
+            "choice=round or choice=stop, and run next",
         ])
-        self.assertEqual(self.engine("digest", "cap", "integration").lines[0],
-                         "task integration: 1 counted rounds, 1 restarts")
-        self.assertIn("worktrees left behind: none", self.engine("status").lines)
 
     def test_next_integration_cap_round_starts_the_review_again_counted(self):
         # Arrange
@@ -308,10 +291,42 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         result = self.engine("next")
 
         # Assert
-        self.assertEqual(result.lines, ["ask last"])
+        self.assertEqual(result.lines, ["close", "  skipped: the integration review", "  done rule: passed"])
 
 
 class NextAfterOneTaskTests(NextAfterTasksCase):
+
+    def test_next_fixup_at_its_cap_names_what_a_further_round_would_answer(self):
+        # Arrange
+        self.fixup_to_cap()
+
+        # Act
+        result = self.engine("next", "--resume")
+
+        # Assert
+        self.assertRegex(result.lines[0], "^hold fixup: ")
+        self.assertRegex(result.lines[1], r"show the user .*review-3\.md and ask")
+        self.assertIn("  fix: the done rule failed: check-1 exit 4 exited 4", result.lines)
+
+    def test_next_task_stopped_closes_naming_what_was_not_built(self):
+        # Arrange
+        self.engine_ok("log", "gate", "gate=plan")
+        self.engine("next")
+        self.complete_task("csv")
+        for round in range(1, 4):
+            self.implement(self.change, "size", f"# round {round}")
+            self.engine("next", "size")
+            self.review(self.change, "size", round, "changes")
+            self.engine("next", "size")
+        self.engine_ok("log", "gate", "gate=cap", "task=size", "choice=stop")
+        self.engine("done")
+        self.engine("next")
+
+        # Act
+        result = self.integration_review("approve")
+
+        # Assert
+        self.assertEqual(result.lines, ["close", "  not built: size, stopped", "  done rule: passed"])
 
     def test_next_done_rule_fails_starts_a_fixup_naming_the_failing_command(self):
         # Arrange
@@ -325,20 +340,6 @@ class NextAfterOneTaskTests(NextAfterTasksCase):
         self.assertIn("  fix: the done rule failed: check-1 exit 4 exited 4", result.lines)
         self.assertNotIn("run integration", self.events(self.change))
 
-    def test_digest_cap_fixup_at_its_cap_lists_the_causes_a_round_would_answer(self):
-        # Arrange
-        self.fixup_to_cap()
-
-        # Act
-        result = self.engine("digest", "cap", "fixup")
-
-        # Assert
-        self.assertIn("causes:", result.lines)
-        self.assertIn("  the done rule failed: check-1 exit 4 exited 4", result.lines)
-        self.assertEqual(result.lines[-1],
-                         "open findings: 1; first: major at src/fixup.ps1:1: It does nothing.; "
-                         "satisfied when it exports; causes: 1; first: the done rule failed: check-1 exit 4 exited 4")
-
     def test_next_fixup_cap_answered_stop_finishes_with_the_causes_left_unanswered(self):
         # Arrange
         self.stop_fixup()
@@ -347,12 +348,11 @@ class NextAfterOneTaskTests(NextAfterTasksCase):
         result = self.engine("next")
 
         # Assert
-        self.assertEqual(result.lines, ["ask last"])
-        self.assertEqual(self.events(self.change)[-1], "finished -")
-        last = self.engine("digest", "last").lines
-        self.assertIn("fix-ups left unanswered:", last)
-        self.assertIn("  the done rule failed: check-1 exit 4 exited 4", last)
-        self.assertIn("done rule: failed (check-1=4)", last)
+        self.assertEqual(result.lines, [
+            "close",
+            "  left unanswered: the done rule failed: check-1 exit 4 exited 4",
+            "  done rule: failed",
+        ])
 
     def test_next_fixup_line_after_a_stop_starts_no_cycle_and_is_left_unanswered(self):
         # Arrange
@@ -364,5 +364,5 @@ class NextAfterOneTaskTests(NextAfterTasksCase):
         result = self.engine("next")
 
         # Assert
-        self.assertEqual(result.lines, ["ask last"])
-        self.assertIn("  the session's finding: the export drops the header", self.engine("digest", "last").lines)
+        self.assertEqual(result.lines[0], "close")
+        self.assertIn("  left unanswered: the session's finding: the export drops the header", result.lines)

@@ -22,8 +22,8 @@ class EntryTests(TestCase):
         stdout = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
 
         # Act
-        with mock.patch.dict(main.COMMANDS, {"status": broken}), redirect_stderr(stderr), redirect_stdout(stdout):
-            code = main.main(["status"])
+        with mock.patch.dict(main.COMMANDS, {"check": broken}), redirect_stderr(stderr), redirect_stdout(stdout):
+            code = main.main(["check"])
         stderr.seek(0)
 
         # Assert

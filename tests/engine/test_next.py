@@ -371,7 +371,7 @@ class NextThroughTheTasksTests(NextCase):
             result = self.engine("next", "csv")
 
         # Assert
-        self.assertEqual(result.lines[0:2], [f"left: {worktree} cannot be removed; status names it", "merged csv"])
+        self.assertEqual(result.lines[0:2], [f"left: {worktree} cannot be removed; delete it once nothing holds a file in it", "merged csv"])
 
 
 class NextTasksWithNothingBetweenThemTests(NextCase):
@@ -451,7 +451,8 @@ class NextResumeTests(NextCase):
         # Assert
         self.assertEqual(result.lines[0:2], [
             "hold csv: round 1 of the implementer was cut off twice",
-            "  ask with digest cap csv: round starts it again, counted; stop ends the task",
+            "  ask the user: round starts it again, counted; stop ends the task. Then log gate gate=cap task=csv "
+            "choice=round or choice=stop, and run next",
         ])
         self.assertEqual(result.code, 1)
 
@@ -480,7 +481,8 @@ class NextResumeTests(NextCase):
         # Assert
         self.assertEqual(result.lines, [
             "hold csv: the review of round 3 asks for changes after two reworks",
-            "  ask with digest cap csv: round starts one more, counted; stop ends the task",
+            f"  show the user {self.change.folder / 'tasks' / 'csv' / 'review-3.md'} and ask: round starts one more, "
+            "counted; stop ends the task. Then log gate gate=cap task=csv choice=round or choice=stop, and run next",
         ])
         self.assertEqual(result.code, 1)
         self.assertEqual(self.events(self.change), before)

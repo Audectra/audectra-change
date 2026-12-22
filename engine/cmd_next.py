@@ -5,7 +5,7 @@ after each yes the build asks for and after done; --resume also prints
 again every hold an earlier call left open. Each call takes the steps that
 are due and prints one block per action, opening with a line the build
 skill reads: start <agent> <task> round <n>, send back <agent> <task>, hold
-<task>: <why>, wait: <why>, run done, or ask last. It also reports what it
+<task>: <why>, wait: <why>, run done, or close. It also reports what it
 did (merged <task>, left: <worktree>, restarted <agent> <task> round <n>)
 and the agents still running (running: <agent> <task> round <n>)."""
 
@@ -17,7 +17,7 @@ from core import Stop, join
 from git import check_git, run_git
 from lock import engine_lock
 from log import add_log_entry, read_log
-from plan import Task, plan_tasks, review_verdict, stopped_tasks
+from plan import Task, last_review, plan_tasks, review_verdict, stopped_tasks
 from records import RecordError, read_record, record_errors
 from repository import head_commit, open_change, repository_root
 from state import amendment, fixup_cycle, task_states
@@ -74,19 +74,22 @@ def is_ancestor(root, commit):
     return not run_git(root, "merge-base", "--is-ancestor", commit, "HEAD").code
 
 
-def cap_todo(task, round):
+def cap_todo(build, task, round):
     """What a hold that asks the cap tells the session, with what stop does
     to the task."""
+    review = last_review(build.change, task)
+    shown = f"show the user {review} and ask" if review else "ask the user"
     stop = {"fixup": "stop ends the fix-ups", "integration": "stop skips it"}.get(task, "stop ends the task")
-    return f"ask with digest cap {task}: {round}; {stop}"
+    return (f"{shown}: {round}; {stop}. Then log gate gate=cap task={task} choice=round or choice=stop, "
+            "and run next")
 
 
 # Each hold by its kind, which its held line names: the line that tells the
 # session what to do, built from the task and the log, so a later call
 # prints it again as the call that held the task did.
 HOLD_TODO = {
-    "cap": lambda build, task: cap_todo(task, "round starts one more, counted"),
-    "cap-cut-off": lambda build, task: cap_todo(task, "round starts it again, counted"),
+    "cap": lambda build, task: cap_todo(build, task, "round starts one more, counted"),
+    "cap-cut-off": lambda build, task: cap_todo(build, task, "round starts it again, counted"),
     "checkout": lambda build, task: f"commit them or put them away, then run next {task}",
     "worktree-dirty": lambda build, task: f"have them committed on the task branch or removed, then run next {task}",
     "branch-moved": lambda build, task: (
@@ -102,6 +105,8 @@ HOLD_TODO = {
 def write_task_hold(build, task, why, kind):
     build.output.append(f"hold {task}: {why}")
     build.output.append(f"  {HOLD_TODO[kind](build, task)}")
+    if task == "fixup":
+        build.output += [f"  fix: {cause}" for cause in fixup_cycle(build.change, build.entries).cause]
     build.waiting = True
 
 
@@ -150,6 +155,10 @@ def start_task_agent(build, task, agent, round, at=None):
     build.started.add(task)
     build.output.append(f"start audectra-change:{agent} {task} round {round}")
     build.output += [f"  {line}" for line in brief(build.change, plan_task, agent, round, commit, cause)]
+
+
+def report_left(build, path):
+    build.output.append(f"left: {path} cannot be removed; delete it once nothing holds a file in it")
 
 
 def reset_task_round(build, task, commit, again):
@@ -280,7 +289,7 @@ def close_task_run(build, task):
     if task == "integration":
         gone = remove_worktree(build.change.root, worktree)
         if gone:
-            build.output.append(f"left: {gone} cannot be removed; status names it")
+            report_left(build, gone)
 
 
 def merge_task(build, task):
@@ -310,7 +319,7 @@ def merge_task(build, task):
             return False
     left = remove_worktree(root, task_worktree(build.change, task))
     if left:
-        build.output.append(f"left: {left} cannot be removed; status names it")
+        report_left(build, left)
     run_git(root, "branch", "-q", "-D", branch)
     build.log("merged", task, {"commit": head_commit(root)})
     build.output.append(f"merged {task}")
@@ -369,9 +378,9 @@ def after_task_step(build):
     """Once every task is merged, stopped or after a stopped task, and
     nothing is open or held: the done rule, then one integration review
     where the plan has more than one task, then fix-up cycles until the done
-    rule passes and nothing calls for one, or a stop ends them; then
-    finished, and the last question."""
-    stopped = [task for task, _ in stopped_tasks(build.tasks, build.entries)]
+    rule passes and nothing calls for one, or a stop ends them; then close,
+    with what only the log knows."""
+    stopped = dict(stopped_tasks(build.tasks, build.entries))
     for task in build.tasks:
         if not build.state(task.id).merged and task.id not in stopped:
             return
@@ -403,9 +412,13 @@ def after_task_step(build):
     if cycle.cause:
         start_fixup_cycle(build)
         return
-    if not any(entry.event == "finished" for entry in entries[last_done + 1:]):
-        build.log("finished", "-")
-    build.output.append("ask last")
+    build.output.append("close")
+    build.output += [f"  not built: {task}, {reason}" for task, reason in stopped.items()
+                     if task not in ("fixup", "integration")]
+    if "integration" in stopped:
+        build.output.append("  skipped: the integration review")
+    build.output += [f"  left unanswered: {cause}" for cause in cycle.unanswered]
+    build.output.append(f"  done rule: {entries[last_done].fields.get('result')}")
 
 
 def due_steps(build):

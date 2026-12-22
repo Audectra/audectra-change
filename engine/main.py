@@ -6,20 +6,16 @@ import sys
 import traceback
 
 import cmd_check
-import cmd_digest
 import cmd_done
 import cmd_log
 import cmd_next
-import cmd_status
 from core import Stop
 
 COMMANDS = {
     "check": cmd_check.run,
-    "digest": cmd_digest.run,
     "done": cmd_done.run,
     "log": cmd_log.run,
     "next": cmd_next.run,
-    "status": cmd_status.run,
 }
 
 
