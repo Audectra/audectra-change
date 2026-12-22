@@ -29,7 +29,7 @@ class PathTests(RepositoryCase):
             exclude.write("node_modules\n")
         target = self.scratch / "node_modules"
         write_file(target, "kept.js", "kept")
-        link = self.repository / ".worktrees" / "csv" / "node_modules"
+        link = self.change.worktree("csv") / "node_modules"
         if os.name == "nt":
             subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
         else:
@@ -43,5 +43,5 @@ class PathTests(RepositoryCase):
 
         # Assert
         self.assertIn("merged csv", result.lines)
-        self.assertFalse(os.path.lexists(self.repository / ".worktrees" / "csv"))
+        self.assertFalse(os.path.lexists(self.change.worktree("csv")))
         self.assertTrue((target / "kept.js").is_file())

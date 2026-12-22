@@ -5,6 +5,11 @@ from helpers import RepositoryCase, git, read_log, update_file, write_file
 
 class DoneTests(RepositoryCase):
 
+    def new_change(self, **options):
+        change = super().new_change(**options)
+        self.engine_ok("log", "gate", "gate=plan")
+        return change
+
     def test_done_green_rule_logs_each_exit_code_and_removes_its_worktree(self):
         # Arrange
         change = self.new_change(done_rule=(
@@ -21,7 +26,7 @@ class DoneTests(RepositoryCase):
         entry = read_log(change.folder)[-1]
         self.assertEqual(entry.event, "done-rule")
         self.assertEqual(entry.fields, {"result": "passed", "setup-1": "0", "check-1": "0"})
-        self.assertFalse((self.repository / ".worktrees" / "done").exists())
+        self.assertFalse(change.worktree("done").exists())
         self.assertEqual(git(self.repository, "status", "--porcelain"), "")
 
     def test_done_red_rule_exits_one_and_logs_the_failure(self):
@@ -38,7 +43,7 @@ class DoneTests(RepositoryCase):
         self.assertEqual(entry.fields["check-2"], "3")
         self.assertEqual(entry.fields["result"], "failed")
 
-    def test_done_plan_edited_on_the_checkout_runs_the_committed_rule(self):
+    def test_done_plan_edited_since_its_gate_runs_the_approved_rule(self):
         # Arrange
         change = self.new_change(done_rule=("| check | exit 0 |",))
         update_file(change.folder, "plan.md", r"\| check \| exit 0 \|", "| check | exit 9 |")
@@ -79,13 +84,13 @@ class DoneTests(RepositoryCase):
 
     def test_done_leftover_done_worktree_starts_a_fresh_one(self):
         # Arrange
-        self.new_change(done_rule=("| check | if [ -f stale.txt ]; then exit 6; else exit 0; fi |",))
-        git(self.repository, "worktree", "add", "-q", "--detach", ".worktrees/done", "export")
-        write_file(self.repository, ".worktrees/done/stale.txt", "from a run cut off")
+        change = self.new_change(done_rule=("| check | if [ -f stale.txt ]; then exit 6; else exit 0; fi |",))
+        git(self.repository, "worktree", "add", "-q", "--detach", str(change.worktree("done")), "export")
+        write_file(change.worktree("done"), "stale.txt", "from a run cut off")
 
         # Act
         result = self.engine("done")
 
         # Assert
         self.assertEqual(result.code, 0)
-        self.assertFalse((self.repository / ".worktrees" / "done").exists())
+        self.assertFalse(change.worktree("done").exists())

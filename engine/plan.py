@@ -1,9 +1,10 @@
-"""What the engine reads from a change's plan and its tasks."""
+"""What the engine reads from a change's approved plan and its tasks."""
 
 import os
 import re
 from dataclasses import dataclass, field
 
+from approval import approved_folder, approved_path
 from core import Stop, join
 from records import (frontmatter_list, plan_task_ids, read_record, read_record_table, read_template,
                      table_cell)
@@ -26,9 +27,9 @@ class Task:
 
 
 def done_rule(change):
-    path = join(change.folder, "plan.md")
+    path = approved_path(change, "plan.md")
     if not os.path.isfile(path):
-        raise Stop("the change has no plan.md")
+        raise Stop("the plan's gate has no yes, so there is no approved plan")
     table = read_record_table(read_record(path), read_template("plan.md"), "Done rule")
     if not table:
         raise Stop("plan.md has no done rule in its template's shape; run check on it")
@@ -49,8 +50,8 @@ def done_steps(change):
 
 def plan_tasks(change):
     tasks = []
-    for task in plan_task_ids(change.folder):
-        path = join(change.folder, f"tasks/{task}/task.md")
+    for task in plan_task_ids(approved_folder(change)):
+        path = approved_path(change, f"tasks/{task}/task.md")
         record = read_record(path) if os.path.isfile(path) else None
         if not record:
             tasks.append(Task(task))
@@ -80,17 +81,32 @@ def stopped_tasks(tasks, entries):
     return list(reason.items())
 
 
+def review_path(change, task, round):
+    return join(change.folder, f"tasks/{task}/review-{round}.md")
+
+
+def handoff_path(change, task, round):
+    return join(change.folder, f"tasks/{task}/handoff-{round}.md")
+
+
 def review_verdict(change, task, round):
-    return read_record(join(change.folder, f"tasks/{task}/review-{round}.md")).frontmatter.get("verdict")
+    return read_record(review_path(change, task, round)).frontmatter.get("verdict")
 
 
-def last_review(change, task):
-    """The path of the highest-numbered review of a task, or nothing."""
+def _last_round(change, task, record):
     folder = join(change.folder, f"tasks/{task}")
     if not os.path.isdir(folder):
         return None
-    reviews = [name for name in os.listdir(folder)
-               if re.fullmatch(r"review-[1-9][0-9]*\.md", name) and os.path.isfile(join(folder, name))]
-    if not reviews:
-        return None
-    return join(folder, max(reviews, key=lambda name: int(name[len("review-"):-len(".md")])))
+    return max((int(match.group(1)) for name in os.listdir(folder)
+                if (match := re.fullmatch(record + r"-([1-9][0-9]*)\.md", name))), default=None)
+
+
+def last_review(change, task):
+    """The round of a task's last review, or nothing."""
+    return _last_round(change, task, "review")
+
+
+def last_handoff(change, task):
+    """The round of a task's last handoff, or nothing. A review started
+    again after the cap has a later round than the handoff it reads."""
+    return _last_round(change, task, "handoff")

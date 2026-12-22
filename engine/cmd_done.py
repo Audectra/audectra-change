@@ -1,4 +1,4 @@
-"""done: the plan's done rule in a fresh worktree of the change branch's
+"""done: the approved plan's done rule in a fresh worktree of the change branch's
 tip, the setup commands first, then the checks, each in bash. The user's
 checkout is in AUDECTRA_CHANGE_CHECKOUT, so a setup command can copy what
 is untracked there. The one long call: only its log write takes the lock."""
@@ -13,8 +13,8 @@ from git import run_git
 from lock import engine_lock
 from log import add_log_entry
 from plan import done_steps
-from repository import Change, open_change, repository_root
-from worktree import add_worktree_exclude, remove_worktree
+from repository import open_change, repository_root
+from worktree import remove_worktree, worktree_path
 
 
 def find_bash():
@@ -59,8 +59,8 @@ def run(args):
         raise Stop("the done rule runs in bash, and there is none; on Windows the plugin needs "
                    "Git for Windows with its bash beside git.exe")
 
-    add_worktree_exclude(root)
-    path = join(root, ".worktrees/done")
+    steps = done_steps(change)
+    path = worktree_path(change, "done")
     left = remove_worktree(root, path)
     if left:
         raise Stop(f"the done rule's worktree {left} is left from an earlier run and cannot be removed; "
@@ -73,10 +73,7 @@ def run(args):
     fields = {}
     passed = True
     try:
-        # The approved rule: plan.md as committed on the change branch, not
-        # as the checkout holds it now.
-        committed = Change(path, change.name, join(path, change.path))
-        for step in done_steps(committed):
+        for step in steps:
             code, lines = run_step(bash, path, step.command, root)
             fields[step.key] = code
             output.append(f"{step.key}: {step.command}: exit {code}")

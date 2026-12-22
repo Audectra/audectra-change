@@ -19,9 +19,9 @@ class LauncherCase(RepositoryCase):
 
     def setUp(self):
         super().setUp()
-        write_file(self.repository, "docs/changes/2026-12-08-sample/tasks/a/task.md",
+        write_file(self.repository, ".audectra/changes/sample/tasks/a/task.md",
                    "---\ntier: standard\nfiles: [src/a.cs]\n---\n")
-        write_file(self.repository, "docs/changes/2026-12-08-sample/tasks/b/task.md",
+        write_file(self.repository, ".audectra/changes/sample/tasks/b/task.md",
                    "---\ntier: low\nfiles: [src/b.cs]\n---\n")
 
     def launch(self, *args, env=None):
@@ -51,7 +51,7 @@ class LauncherTests(LauncherCase):
         for name, task, code in [("check_passes", "a", 0), ("check_fails", "b", 1)]:
             with self.subTest(name):
                 # Act
-                result = self.launch("check", f"docs/changes/2026-12-08-sample/tasks/{task}/task.md")
+                result = self.launch("check", f".audectra/changes/sample/tasks/{task}/task.md")
 
                 # Assert
                 self.assertEqual(result.code, code)
@@ -81,7 +81,7 @@ class LauncherTests(LauncherCase):
         git_folder = os.path.dirname(shutil.which("git"))
 
         # Act
-        result = self.launch("check", "docs/changes/2026-12-08-sample/tasks/a/task.md",
+        result = self.launch("check", ".audectra/changes/sample/tasks/a/task.md",
                              env={**os.environ, "PATH": os.pathsep.join([str(path), git_folder])})
 
         # Assert
@@ -129,7 +129,7 @@ class PowerShellLauncherTests(LauncherCase):
             for task, code in [("a", 0), ("b", 1)]:
                 with self.subTest(shell=shell, task=task):
                     # Act
-                    result = self.launch_in(shell, "check", f"docs/changes/2026-12-08-sample/tasks/{task}/task.md")
+                    result = self.launch_in(shell, "check", f".audectra/changes/sample/tasks/{task}/task.md")
 
                     # Assert
                     self.assertEqual(result.code, code, result.stderr)

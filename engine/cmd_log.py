@@ -1,32 +1,26 @@
-"""log <event> [key=value ...]: one line of the log, committed. It writes
-only the events the session decides; what next and done decide, only they
-write. opened also creates the change: its branch from HEAD and its folder
-with log.md."""
+"""log <event> [key=value ...]: one line of the log. It writes only what the
+session decides, a gate the user answered or a fix-up; what next and done
+decide, only they write. The plan's gate and an amendment's also copy the
+records the yes approved."""
 
 import os
 import re
-import shutil
-from datetime import datetime, timezone
 
+from approval import approve, approved_folder, approved_path
 from core import Stop, join
-from git import check_git, run_git
 from lock import engine_lock
 from log import add_log_entry, read_log
 from records import plan_task_ids
-from repository import (KEBAB, Change, current_branch, folders_named, head_commit, open_change,
-                        repository_root)
+from repository import open_change, repository_root
 
 # For each event the session logs: the keys it takes, and those it needs.
 SESSION_EVENTS = {
-    "opened": (["name"], ["name"]),
-    "stage": (["stage"], ["stage"]),
     "gate": (["gate", "task", "choice"], ["gate"]),
-    "run": (["agent"], ["agent"]),
     "fixup": (["what"], ["what"]),
-    "closed": ([], []),
 }
 ENGINE_EVENTS = {
-    "returned": "next", "held": "next", "merged": "next", "restart": "next", "done-rule": "done",
+    "run": "next", "returned": "next", "held": "next", "squashed": "next", "merged": "next",
+    "restart": "next", "done-rule": "done",
 }
 ARGUMENT = re.compile(r"([a-z][a-z-]*)=(.*)")
 
@@ -61,79 +55,30 @@ def check_fields(event, fields):
             raise Stop(f"{key} holds a space; only what may")
 
 
-def open_new_change(root, fields):
-    name = fields["name"]
-    if not KEBAB.fullmatch(name):
-        raise Stop(f"name '{name}' is not lowercase-kebab")
-    current_branch(root)
-    if not run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}").code:
-        raise Stop(f"branch {name} exists; a change opens on a new branch")
-    # A change merged earlier keeps its folder after its branch is gone, and
-    # a second folder of one name leaves neither findable.
-    taken = folders_named(root, name)
-    if taken:
-        raise Stop(f"docs/changes/{taken[0]} already carries the name {name}; choose another")
-    origin = current_branch(root)
-    check_git(root, "switch", "-q", "-c", name)
-    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    folder = join(root, f"docs/changes/{date}-{name}")
-    os.makedirs(folder, exist_ok=True)
-    change = Change(root, name, folder)
-    try:
-        add_log_entry(change, "opened", fields={"name": name})
-    except BaseException:
-        # Back to where the call started: the new branch holds nothing yet.
-        shutil.rmtree(folder, ignore_errors=True)
-        run_git(root, "switch", "-q", origin)
-        run_git(root, "branch", "-q", "-D", name)
-        raise
-    return [f"opened {name} on its branch, in {change.path}"], 0
+def log_cap(change, fields):
+    task = fields.get("task")
+    if not task:
+        raise Stop("gate=cap needs task=<id>")
+    if task not in plan_task_ids(approved_folder(change)) + ["fixup", "integration"]:
+        raise Stop(f"task '{task}' is not a task of the plan")
+    if fields.get("choice") not in ("round", "stop"):
+        raise Stop("gate=cap needs choice=round or choice=stop")
+    add_log_entry(change, "gate", task, {"gate": "cap", "choice": fields["choice"]})
 
 
-def session_entry(change, event, fields):
-    """The line one session event adds: its task column and its fields, the
-    commit and the critic's round filled in by the engine."""
-    task = "-"
-    line = {}
-    if event == "stage":
-        if fields["stage"] not in ("shape", "plan", "build", "close"):
-            raise Stop(f"unknown stage '{fields['stage']}'; a stage is shape, plan, build or close")
-        line["stage"] = fields["stage"]
-    elif event == "gate":
-        gate = fields["gate"]
-        if gate not in ("goal", "design", "plan", "amendment", "cap", "last"):
-            raise Stop(f"unknown gate '{gate}'; a gate is goal, design, plan, amendment, cap or last")
-        if gate == "cap":
-            task = fields.get("task")
-            if not task:
-                raise Stop("gate=cap needs task=<id>")
-            if task not in plan_task_ids(change.folder) + ["fixup", "integration"]:
-                raise Stop(f"task '{task}' is not a task of the plan")
-            if fields.get("choice") not in ("round", "stop"):
-                raise Stop("gate=cap needs choice=round or choice=stop")
-        elif "task" in fields or "choice" in fields:
-            raise Stop("only gate=cap takes a task and a choice")
-        pending = check_git(change.root, "status", "--porcelain", "--untracked-files=all", "--", change.folder)
-        if pending.output:
-            raise Stop("the change folder has uncommitted changes, and a yes approves committed files; "
-                       "commit them, then log the gate", 1)
-        line["gate"] = gate
-        if gate == "cap":
-            line["choice"] = fields["choice"]
-        line["commit"] = head_commit(change.root)
-    elif event == "run":
-        if fields["agent"] != "critic":
-            raise Stop("log writes a run only for the critic; next logs the implementers and the reviewer")
-        critics = [entry for entry in read_log(change.folder)
-                   if entry.event == "run" and entry.fields.get("agent") == "critic"]
-        line["agent"] = "critic"
-        line["round"] = len(critics) + 1
-        line["commit"] = head_commit(change.root)
-    elif event == "fixup":
-        line["what"] = fields["what"]
-    elif event == "closed":
-        line["commit"] = head_commit(change.root)
-    return task, line
+def log_approval(change, gate):
+    """The copies come before the line: a call cut off between them leaves
+    a plan with no yes, or an amendment approved, never a yes without its
+    copies."""
+    planned = any(entry.event == "gate" and entry.fields.get("gate") == "plan" for entry in read_log(change.folder))
+    if gate == "plan":
+        for path in (approved_path(change, "spec.md"), join(change.folder, "plan.md")):
+            if not os.path.isfile(path):
+                raise Stop(f"there is no {path}; the plan's gate comes after the spec's approval and the plan")
+    elif not planned:
+        raise Stop("the plan's gate has no yes yet, so nothing is an amendment")
+    approve(change)
+    add_log_entry(change, "gate", fields={"gate": gate})
 
 
 def run(args):
@@ -148,9 +93,15 @@ def run(args):
     check_fields(event, fields)
     root = repository_root()
     with engine_lock(root):
-        if event == "opened":
-            return open_new_change(root, fields)
         change = open_change(root)
-        task, line = session_entry(change, event, fields)
-        add_log_entry(change, event, task, line)
-        return [f"logged {event}" + (f" {task}" if task != "-" else "")], 0
+        if event == "fixup":
+            add_log_entry(change, "fixup", fields={"what": fields["what"]})
+        elif fields["gate"] == "cap":
+            log_cap(change, fields)
+        elif fields["gate"] not in ("plan", "amendment"):
+            raise Stop(f"unknown gate '{fields['gate']}'; a gate is plan, amendment or cap")
+        elif "task" in fields or "choice" in fields:
+            raise Stop("only gate=cap takes a task and a choice")
+        else:
+            log_approval(change, fields["gate"])
+        return [f"logged {event}"], 0

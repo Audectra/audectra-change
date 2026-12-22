@@ -9,9 +9,9 @@ You are the session. The user's request, where they gave one: $ARGUMENTS
 
 ## The records
 
-A change's files live in `.audectra-change/<name>/` at the root of the
+A change's files live in `.audectra/changes/<name>/` at the root of the
 user's checkout, `<name>` in lowercase-kebab and also the change's branch.
-Before the first one, write `.audectra-change/.gitignore` holding `*`: the
+Before the first one, write `.audectra/changes/.gitignore` holding `*`: the
 records are never committed from there.
 
 `spec.md` is the draft, `approved.md` its copy as the user approved it,
@@ -124,13 +124,13 @@ them to commit it or put it away first.
 3. Commit, with a message to `audectra-change:commit-bar`. Where the change
    writes text an agent reads, make the run on the new text now.
 4. Make the reviewer's worktree with
-   `git worktree add --detach .audectra-change/<name>/worktree <commit>`,
+   `git worktree add --detach .audectra/changes/<name>/worktree <commit>`,
    and start `audectra-change:reviewer` with these lines and nothing about
    how you built it: the worktree, the start commit and the commit under
    review, `approved.md`, the setup and the checks from `plan.md`, all but
    the full suite, for a bug the test that must fail without the fix, for
    agent text the two transcripts, and
-   `.audectra-change/<name>/review-<n>.md` to write, all paths absolute.
+   `.audectra/changes/<name>/review-<n>.md` to write, all paths absolute.
    Once it returns, remove the worktree with
    `git worktree remove --force`; one a cut-off session left goes the same
    way first.

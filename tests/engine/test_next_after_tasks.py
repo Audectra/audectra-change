@@ -1,6 +1,6 @@
 import shutil
 
-from helpers import RepositoryCase, commit_all, git, head_commit, update_file
+from helpers import RepositoryCase, git, git_lines, head_commit, update_file
 
 FIX_CAUSE = r"the integration review .*review-1\.md asks for changes$"
 
@@ -12,7 +12,7 @@ class NextAfterTasksCase(RepositoryCase):
         self.change = self.new_change()
 
     def integration_head(self):
-        return head_commit(self.repository / ".worktrees" / "integration")
+        return head_commit(self.change.worktree("integration"))
 
     def lines_like(self, result, prefix):
         return [line for line in result.lines if line.startswith(prefix)]
@@ -25,7 +25,7 @@ class NextAfterTasksCase(RepositoryCase):
     def complete_task(self, task, round=1):
         """One task through its implementer, its reviewer's approval and its
         merge; returns what the last next printed."""
-        self.implement(self.change, task)
+        self.implement(self.change, task, round=round)
         self.engine("next", task)
         self.review(self.change, task, round, "approve")
         return self.engine("next", task)
@@ -39,8 +39,7 @@ class NextAfterTasksCase(RepositoryCase):
         folder = self.change.folder
         update_file(folder, "plan.md", r"- size\n", "")
         shutil.rmtree(folder / "tasks" / "size")
-        update_file(folder, "tasks/csv/task.md", r"statements: \[export-csv\]", "statements: [export-csv, export-size]")
-        commit_all(self.repository, "one task")
+        update_file(folder, "tasks/csv/task.md", r"statements: \[1\]", "statements: [1, 2]")
 
     def start_fixup(self):
         """Both tasks merged, the done rule run and the integration review
@@ -63,7 +62,6 @@ class NextAfterTasksCase(RepositoryCase):
         """One task, merged, and a done rule that stays red, run once."""
         self.set_one_task()
         update_file(self.change.folder, "plan.md", r"\| check \| exit 0 \|", "| check | exit 4 |")
-        commit_all(self.repository, "a red done rule")
         self.engine_ok("log", "gate", "gate=plan")
         self.engine("next")
         self.complete_task("csv")
@@ -75,7 +73,7 @@ class NextAfterTasksCase(RepositoryCase):
         self.start_red_done_rule()
         self.engine("next")
         for round in range(1, 4):
-            self.implement(self.change, "fixup", f"# fix-up round {round}")
+            self.implement(self.change, "fixup", f"# fix-up round {round}", round)
             self.engine("next", "fixup")
             self.review(self.change, "fixup", round, "changes")
             self.engine("next", "fixup")
@@ -92,6 +90,24 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         self.engine_ok("log", "gate", "gate=plan")
         self.engine("next")
         self.complete_task("csv")
+
+    def test_next_two_tasks_and_a_fixup_leave_one_commit_each_with_the_handoffs_message(self):
+        # Arrange
+        self.start_fixup()
+        message = "fix: export the size\n\nThe size line was missing.\n\nAB#42"
+        self.implement(self.change, "fixup", message=message)
+        self.engine("next", "fixup")
+        self.review(self.change, "fixup")
+
+        # Act
+        self.engine("next", "fixup")
+
+        # Assert
+        commits = git(self.repository, "log", "--format=%B%x00").split("\0")
+        self.assertEqual([commit.strip() for commit in commits if commit.strip()],
+                         [message, "feat: add size", "feat: add csv", "init"])
+        self.assertEqual(git_lines(self.repository, "log", "--name-only", "--format="),
+                         ["src/fixup.ps1", "src/size.ps1", "src/csv.ps1"])
 
     def test_next_last_task_merged_asks_for_the_done_rule(self):
         # Arrange
@@ -117,7 +133,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:reviewer integration round 1")
-        self.assertIn(f"  review: the change branch at commit {tip}, every task together; rerun every proof",
+        self.assertIn(f"  review: the change branch at commit {tip}, every task together, against its base main 0123abc",
                       result.lines)
         self.assertEqual(self.integration_head(), tip)
 
@@ -127,14 +143,14 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         self.engine("done")
         first = git(self.repository, "rev-list", "--max-parents=0", "HEAD").split("\n")[0]
         git(self.repository, "worktree", "add", "-q", "--detach",
-            str(self.repository / ".worktrees" / "integration"), first)
+            str(self.change.worktree("integration")), first)
         tip = head_commit(self.repository)
 
         # Act
         result = self.engine("next")
 
         # Assert
-        self.assertIn(f"  review: the change branch at commit {tip}, every task together; rerun every proof",
+        self.assertIn(f"  review: the change branch at commit {tip}, every task together, against its base main 0123abc",
                       result.lines)
         self.assertEqual(self.integration_head(), tip)
 
@@ -149,8 +165,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines, ["close", "  done rule: passed"])
-        self.assertFalse((self.repository / ".worktrees" / "integration").exists())
-        self.assertTrue((self.change.folder / "tasks" / "integration" / "review-1.md").exists())
+        self.assertFalse((self.change.worktree("integration")).exists())
 
     def test_next_integration_asks_for_changes_starts_a_fixup_on_the_high_tier(self):
         # Arrange
@@ -203,7 +218,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 2")
-        self.assertEqual(self.lines_like(result, "  fix: "), ["  fix: the session's finding: the size line rounds down"])
+        self.assertEqual(self.lines_like(result, "  fix: "), ["  fix: the size line rounds down"])
 
     def test_next_fixup_merged_runs_the_done_rule_again_and_not_the_integration_review(self):
         # Arrange
@@ -235,7 +250,7 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 1")
-        self.assertIn("  fix: the session's finding: the size line reads 0 KB for small files", result.lines)
+        self.assertIn("  fix: the size line reads 0 KB for small files", result.lines)
 
     def test_next_resume_cut_off_integration_review_restarts_it_at_its_commit(self):
         # Arrange
@@ -314,7 +329,7 @@ class NextAfterOneTaskTests(NextAfterTasksCase):
         self.engine("next")
         self.complete_task("csv")
         for round in range(1, 4):
-            self.implement(self.change, "size", f"# round {round}")
+            self.implement(self.change, "size", f"# round {round}", round)
             self.engine("next", "size")
             self.review(self.change, "size", round, "changes")
             self.engine("next", "size")
@@ -365,4 +380,4 @@ class NextAfterOneTaskTests(NextAfterTasksCase):
 
         # Assert
         self.assertEqual(result.lines[0], "close")
-        self.assertIn("  left unanswered: the session's finding: the export drops the header", result.lines)
+        self.assertIn("  left unanswered: the export drops the header", result.lines)

@@ -5,14 +5,11 @@
 | Step | Command |
 |---|---|
 
-## Facts
-
-| Fact | Evidence |
-|---|---|
-
 ## Review skills
 
 none
+
+## Expected runs
 
 ## Tasks
 

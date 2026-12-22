@@ -14,12 +14,10 @@ import sys
 import tempfile
 import unittest
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = PLUGIN_ROOT / "bin" / "audectra-change"
-TODAY = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
 def find_bash():
@@ -149,11 +147,9 @@ def read_log(folder):
 
 
 def append_log(folder, *lines):
-    """Appends lines to a change's log as next or done would, and commits
-    them."""
+    """Appends lines to a change's log as next or done would."""
     with open(Path(folder) / "log.md", "ab") as log:
         log.write("".join(f"2026-12-08T10:00:00Z | {line}\n" for line in lines).encode("utf-8"))
-    commit_all(git(folder, "rev-parse", "--show-toplevel").strip(), "log")
 
 
 def _remove_readonly(function, path, _):
@@ -191,43 +187,40 @@ class Change:
     def path(self):
         return self.folder.relative_to(self.root).as_posix()
 
+    def worktree(self, task):
+        return self.folder / "worktrees" / task
 
-CHANGE_MD = """---
+
+SPEC_MD = """---
 kind: feature
 work-item:
+size: large
+base: main 0123abc
 ---
 
 # Export the report
+
+## Request
+
+Export the report.
 
 ## Goal
 
 Readers export the report as CSV.
 Its size is part of the export.
 
-## Target design
+## Design
 
 One exporter beside the report.
 
-## Gaps
-
-none
-
-## Views
-
-none
-
 ## Statements
 
-| Slug | Behaviour | Checked by |
+| # | Behaviour | Checked by |
 |---|---|---|
-| export-csv | The report exports as CSV. | a test of the exporter |
-| export-size | The export names its size. | a test of the size line |
+| 1 | The report exports as CSV. | a test of the exporter |
+| 2 | The export names its size. | a test of the size line |
 
 ## Decisions
-
-none
-
-## Critic's findings
 
 none
 """
@@ -237,9 +230,7 @@ def plan_md(done_rule):
     return "\n".join([
         "# Plan", "", "## Done rule", "", "| Step | Command |", "|---|---|",
         *done_rule, "",
-        "## Facts", "", "| Fact | Evidence |", "|---|---|",
-        "| The exporter writes UTF-8. | src/csv.ps1:1 |", "| Excel opens it. | unverified |", "",
-        "## Review skills", "", "none", "", "## Tasks", "", "- csv", "- size", "",
+        "## Review skills", "", "none", "", "## Expected runs", "", "standard 1, high 1, reviewer 3", "", "## Tasks", "", "- csv", "- size", "",
     ])
 
 
@@ -264,48 +255,52 @@ class RepositoryCase(unittest.TestCase):
         return result
 
     def change_folder(self, name="export"):
-        return self.repository / "docs" / "changes" / f"{TODAY}-{name}"
+        return self.repository / ".audectra" / "changes" / name
 
     def new_change(self, name="export", done_rule=("| check | exit 0 |",)):
-        """A feature change with two tasks, csv and then size, opened and
-        committed on its branch: where digest, done and next start from."""
-        self.engine_ok("log", "opened", f"name={name}")
+        """A change on its branch with two tasks, csv and then size, its spec
+        approved and its plan not: where the plan's gate starts from."""
+        git(self.repository, "switch", "-q", "-c", name)
         folder = self.change_folder(name)
-        write_file(folder, "change.md", CHANGE_MD)
+        write_file(self.repository, ".audectra/changes/.gitignore", "*\n")
+        write_file(folder, "spec.md", SPEC_MD)
+        write_file(folder, "approved.md", SPEC_MD)
         write_file(folder, "plan.md", plan_md(list(done_rule)))
         write_file(folder, "tasks/csv/task.md",
-                   "---\ntier: standard\nafter: []\nstatements: [export-csv]\nfiles: [src/csv.ps1]\nretires: []\n---\n")
+                   "---\ntier: standard\nafter: []\nstatements: [1]\nfiles: [src/csv.ps1]\nretires: []\n---\n")
         write_file(folder, "tasks/size/task.md",
-                   "---\ntier: high\nafter: [csv]\nstatements: [export-size]\nfiles: [src/size.ps1]\nretires: []\n---\n")
-        commit_all(self.repository, "shape and plan")
+                   "---\ntier: high\nafter: [csv]\nstatements: [2]\nfiles: [src/size.ps1]\nretires: []\n---\n")
         return Change(self.repository, name, folder)
 
     def events(self, change):
         return [f"{entry.event} {entry.task}" for entry in read_log(change.folder)]
 
-    def implement(self, change, task, content=None):
-        """What an implementer leaves: its work and a handoff, committed on
-        the task branch in the task's worktree."""
-        worktree = change.root / ".worktrees" / task
-        write_file(worktree, f"src/{task}.ps1", f"{content or '# ' + task}\n")
-        write_file(worktree, f"{change.path}/tasks/{task}/handoff.md", "\n".join([
-            "# Handoff", "", "## Changed files", "", f"- src/{task}.ps1", "", "## Proofs", "",
-            "pwsh tests: 3 passed", "", "## Statements", "", f"built what tasks/{task}/task.md names", "",
-            "## Deviations", "", "none", "", "## Could not settle", "", "none", "",
+    def handoff(self, change, task, round, message=None):
+        write_file(change.folder, f"tasks/{task}/handoff-{round}.md", "\n".join([
+            "# Handoff", "", "## Commit message", "", message or f"feat: add {task}", "", "## Changed files", "",
+            f"- src/{task}.ps1", "", "## Proofs", "", "pwsh tests: 3 passed", "", "## Statements", "",
+            f"built what tasks/{task}/task.md names", "", "## Deviations", "", "none", "",
+            "## Could not settle", "", "none", "",
         ]))
+
+    def implement(self, change, task, content=None, round=1, message=None):
+        """What an implementer leaves: its work, committed on the task branch
+        in the task's worktree, and its handoff in the records."""
+        worktree = change.worktree(task)
+        write_file(worktree, f"src/{task}.ps1", f"{content or '# ' + task}\n")
+        self.handoff(change, task, round, message)
         commit_all(worktree, f"work on {task}")
 
     def review(self, change, task, round=1, verdict="approve"):
-        """What a reviewer leaves: its review, uncommitted, in the worktree's
-        change folder; a verdict of changes carries one major finding."""
-        worktree = change.root / ".worktrees" / task
-        commit = head_commit(worktree)
+        """What a reviewer leaves: its review in the records; a verdict of
+        changes carries one major finding."""
+        commit = head_commit(change.worktree(task))
         if verdict == "changes":
             findings = ["| Severity | Where | Finding | Satisfied when |", "|---|---|---|---|",
                         f"| major | src/{task}.ps1:1 | It does nothing. | it exports |"]
         else:
             findings = ["none"]
-        write_file(worktree, f"{change.path}/tasks/{task}/review-{round}.md", "\n".join([
+        write_file(change.folder, f"tasks/{task}/review-{round}.md", "\n".join([
             "---", f"verdict: {verdict}", f"reviewed: {commit}", "---", "", "# Review", "", "## Ran", "",
             "pwsh tests: 3 passed", "", "## Findings", "", *findings, "", "## For the user", "", "none", "",
         ]))

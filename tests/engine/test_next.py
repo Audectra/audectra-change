@@ -1,9 +1,33 @@
 import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 from helpers import (PLUGIN_ROOT, RepositoryCase, append_log, commit_all, git, git_lines, head_commit,
                      read_file, read_log, update_file, write_file)
+
+
+CUT_OFF = 9
+# Ends the engine as a kill would, right before its first git call that holds
+# the given word.
+CUTTER = f"""
+import os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+run = subprocess.run
+def run_or_end(command, **options):
+    if sys.argv[2] in command:
+        os._exit({CUT_OFF})
+    return run(command, **options)
+subprocess.run = run_or_end
+import main
+sys.exit(main.main(sys.argv[3:]))
+"""
+
+
+def run_cut_off(cwd, point, *args):
+    return subprocess.run([sys.executable, "-c", CUTTER, str(PLUGIN_ROOT / "engine"), point, *args],
+                          cwd=cwd, capture_output=True).returncode
 
 
 class NextCase(RepositoryCase):
@@ -16,14 +40,17 @@ class NextCase(RepositoryCase):
         """Takes a task through its rounds until the review of the last one,
         each review but the last asking for changes."""
         for round in range(1, rounds + 1):
-            self.implement(self.change, task, f"# round {round}")
+            self.implement(self.change, task, f"# round {round}", round)
             self.engine("next", task)
             self.review(self.change, task, round, "changes" if round < rounds else last_verdict)
             result = self.engine("next", task)
         return result
 
-    def merge_count(self):
-        return len(git_lines(self.repository, "rev-list", "--merges", "HEAD"))
+    def refuse_message(self, message):
+        """A commit-msg hook that refuses this one message."""
+        hook = write_file(self.repository, ".git/hooks/commit-msg",
+                          f'#!/bin/sh\nif grep -qx "{message}" "$1"; then echo "name a work item" >&2; exit 1; fi\n')
+        hook.chmod(0o755)
 
     def conflicting_approval(self):
         """csv approved, and the change branch edited the same file since."""
@@ -57,14 +84,14 @@ class NextThroughTheTasksTests(NextCase):
 
     def test_next_plan_approved_starts_the_ready_task_only(self):
         # Arrange
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
 
         # Act
         result = self.engine("next")
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:implementer csv round 1")
-        self.assertIn("  scope: change only src/csv.ps1; build only export-csv; everything else is out of scope",
+        self.assertIn("  scope: change only src/csv.ps1; build only statements 1; everything else is out of scope",
                       result.lines)
         self.assertIn("  read, in the user's checkout:", result.lines)
         self.assertEqual(len([line for line in result.lines if line.startswith("start")]), 1)
@@ -76,7 +103,7 @@ class NextThroughTheTasksTests(NextCase):
 
     def test_next_worktree_on_another_branch_is_made_fresh_on_the_task_branch(self):
         # Arrange
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
         git(self.repository, "worktree", "add", "-q", "-b", "change/earlier/csv", str(worktree))
 
         # Act
@@ -90,26 +117,28 @@ class NextThroughTheTasksTests(NextCase):
         # Arrange
         self.engine("next")
         self.implement(self.change, "csv")
-        worktree = self.repository / ".worktrees" / "csv"
-        review = Path(worktree, self.change.path, "tasks", "csv", "review-1.md")
+        worktree = self.change.worktree("csv")
+        records = self.change.folder / "tasks" / "csv"
         template = PLUGIN_ROOT / "templates" / "review.md"
+        start = head_commit(self.repository)
 
         # Act
         result = self.engine("next", "csv")
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:reviewer csv round 1")
-        self.assertIn(f"  write: {review}, from {template}, with reviewed: {head_commit(worktree)}; "
-                      "leave it uncommitted and change nothing else", result.lines)
+        self.assertIn(f"    {records / 'handoff-1.md'}", result.lines)
+        self.assertIn(f"  review: commit {head_commit(worktree)} on change/export/csv, against its start commit {start}",
+                      result.lines)
+        self.assertIn(f"  write: {records / 'review-1.md'}, from {template}, with reviewed: {head_commit(worktree)}; "
+                      "change nothing else", result.lines)
         self.assertEqual(self.events(self.change)[-3:], ["run csv", "returned csv", "run csv"])
 
     def test_next_handoff_missing_a_section_sends_it_back(self):
         # Arrange
         self.engine("next")
         self.implement(self.change, "csv")
-        worktree = self.repository / ".worktrees" / "csv"
-        update_file(worktree, f"{self.change.path}/tasks/csv/handoff.md", r"## Deviations\n\nnone\n\n", "")
-        commit_all(worktree, "handoff without deviations")
+        update_file(self.change.folder, "tasks/csv/handoff-1.md", r"## Deviations\n\nnone\n\n", "")
         before = self.events(self.change)
 
         # Act
@@ -118,7 +147,7 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertEqual(result.lines, [
             "send back audectra-change:implementer csv",
-            f"  {self.change.path}/tasks/csv/handoff.md: no '## Deviations' section",
+            f"  {self.change.path}/tasks/csv/handoff-1.md: no '## Deviations' section",
             "running: implementer csv round 1",
         ])
         self.assertEqual(result.code, 1)
@@ -136,9 +165,8 @@ class NextThroughTheTasksTests(NextCase):
 
         # Assert
         self.assertEqual(result.lines[0:2], ["merged csv", "start audectra-change:senior-implementer size round 1"])
-        self.assertFalse((self.repository / ".worktrees" / "csv").exists())
+        self.assertFalse((self.change.worktree("csv")).exists())
         self.assertEqual(git_lines(self.repository, "branch", "--list", "change/export/csv"), [])
-        self.assertTrue((self.change.folder / "tasks" / "csv" / "review-1.md").exists())
         self.assertTrue((self.repository / "src" / "csv.ps1").exists())
         self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
 
@@ -154,7 +182,8 @@ class NextThroughTheTasksTests(NextCase):
         rework = [line for line in result.lines if line.startswith("  rework: ")]
         self.assertTrue(rework)
         for line in rework:
-            self.assertRegex(line, r"the last review .*tasks[\\/]csv[\\/]review-1\.md and the last handoff ")
+            self.assertRegex(line, r"the last review .*review-1\.md$")
+        self.assertIn(f"    {self.change.folder / 'tasks' / 'csv' / 'handoff-1.md'}", result.lines)
 
     def test_next_changes_after_two_reworks_holds_for_the_cap(self):
         # Arrange
@@ -215,7 +244,7 @@ class NextThroughTheTasksTests(NextCase):
         # Arrange
         self.engine("next")
         self.implement(self.change, "csv")
-        write_file(self.repository / ".worktrees" / "csv", "scratch.txt", "not committed")
+        write_file(self.change.worktree("csv"), "scratch.txt", "not committed")
 
         # Act
         result = self.engine("next", "csv")
@@ -227,25 +256,78 @@ class NextThroughTheTasksTests(NextCase):
         ])
         self.assertEqual(result.code, 1)
 
-    def test_next_merge_conflicts_holds_and_leaves_the_checkout_clean(self):
+    def test_next_merge_conflicts_holds_and_leaves_the_checkout_as_it_was(self):
         # Arrange
         self.engine("next")
         self.conflicting_approval()
+        before = head_commit(self.repository)
 
         # Act
         result = self.engine("next", "csv")
 
         # Assert
         self.assertEqual(result.lines[0], "hold csv: merging change/export/csv conflicts in src/csv.ps1")
+        self.assertEqual(head_commit(self.repository), before)
         self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
-        self.assertFalse((self.repository / ".git" / "MERGE_HEAD").exists())
+
+    def test_next_hook_refuses_the_commit_holds_and_leaves_the_checkout_as_it_was(self):
+        # Arrange
+        self.engine("next")
+        self.implement(self.change, "csv")
+        self.engine("next", "csv")
+        self.review(self.change, "csv", 1, "approve")
+        self.refuse_message("feat: add csv")
+        before = head_commit(self.repository)
+
+        # Act
+        result = self.engine("next", "csv")
+
+        # Assert
+        self.assertRegex(result.lines[0], "^hold csv: the commit was refused: .*name a work item")
+        self.assertEqual(result.code, 1)
+        self.assertEqual(head_commit(self.repository), before)
+        self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
+
+    def test_next_refused_message_corrected_in_the_handoff_merges(self):
+        # Arrange
+        self.engine("next")
+        self.implement(self.change, "csv")
+        self.engine("next", "csv")
+        self.review(self.change, "csv", 1, "approve")
+        self.refuse_message("feat: add csv")
+        self.engine("next", "csv")
+        update_file(self.change.folder, "tasks/csv/handoff-1.md", "feat: add csv", "feat: export csv")
+
+        # Act
+        result = self.engine("next", "csv")
+
+        # Assert
+        self.assertEqual(result.lines[0], "merged csv")
+        self.assertEqual(git(self.repository, "log", "-1", "--format=%s").strip(), "feat: export csv")
+
+    def test_next_merge_would_overwrite_an_ignored_file_of_the_users_holds(self):
+        # Arrange
+        self.engine("next")
+        self.implement(self.change, "csv")
+        self.engine("next", "csv")
+        self.review(self.change, "csv", 1, "approve")
+        with open(self.repository / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("src/csv.ps1\n")
+        write_file(self.repository, "src/csv.ps1", "mine")
+
+        # Act
+        result = self.engine("next", "csv")
+
+        # Assert
+        self.assertRegex(result.lines[0], "^hold csv: your checkout cannot take the commit: .*src/csv.ps1")
+        self.assertEqual(read_file(self.repository, "src/csv.ps1"), "mine")
 
     def test_next_conflict_resolved_between_sessions_merges_on_next_task(self):
         # Arrange
         self.engine("next")
         self.conflicting_approval()
         self.engine("next", "csv")
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
         git(worktree, "merge", "-q", "export", check=False)
         write_file(worktree, "src/csv.ps1", "# both\n")
         commit_all(worktree, "resolve")
@@ -260,17 +342,17 @@ class NextThroughTheTasksTests(NextCase):
 
     def test_next_worktree_could_not_be_made_then_room_made_starts_on_next_task(self):
         # Arrange
-        write_file(self.repository, ".worktrees/csv", "a file where the worktree goes")
+        write_file(self.change.folder, "worktrees/csv", "a file where the worktree goes")
         held = self.engine("next")
-        (self.repository / ".worktrees" / "csv").unlink()
+        (self.change.worktree("csv")).unlink()
 
         # Act
         result = self.engine("next", "csv")
 
         # Assert
         self.assertEqual(held.lines[0:2], [
-            "hold csv: the worktree .worktrees/csv cannot be made",
-            "  make room for .worktrees/csv, then run next csv",
+            "hold csv: the worktree .audectra/changes/export/worktrees/csv cannot be made",
+            "  make room for .audectra/changes/export/worktrees/csv, then run next csv",
         ])
         self.assertEqual(result.lines[0], "start audectra-change:implementer csv round 1")
 
@@ -280,7 +362,7 @@ class NextThroughTheTasksTests(NextCase):
         self.implement(self.change, "csv")
         self.engine("next", "csv")
         self.review(self.change, "csv", 1, "approve")
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
         reviewed = head_commit(worktree)
         write_file(worktree, "src/csv.ps1", "# edited by the reviewer\n")
         git(worktree, "commit", "-q", "-am", "unreviewed")
@@ -291,7 +373,8 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertRegex(result.lines[0], r"^hold csv: the task branch moved during its review")
         self.assertEqual(result.lines[1],
-                         f"  in .worktrees/csv reset the branch to {reviewed} or keep the commit, then run next csv")
+                         f"  in .audectra/changes/export/worktrees/csv reset the branch to {reviewed} "
+                         "or keep the commit, then run next csv")
         self.assertFalse((self.repository / "src" / "csv.ps1").exists())
 
     def test_next_repeated_after_it_merged_takes_what_is_due(self):
@@ -309,52 +392,64 @@ class NextThroughTheTasksTests(NextCase):
         self.assertEqual(result.lines, ["running: senior-implementer size round 1"])
         self.assertEqual(result.code, 0)
 
-    def test_next_cut_off_before_the_merged_line_logs_merged_once(self):
-        # Arrange
-        self.engine("next")
-        self.implement(self.change, "csv")
-        self.engine("next", "csv")
-        self.review(self.change, "csv", 1, "approve")
-        self.engine("next", "csv")
-        # Takes back the merged line and the next task's run line: the
-        # merge and the deleted branch stay, as a call cut off between
-        # them leaves them.
-        git(self.repository, "reset", "-q", "--hard", "HEAD~2")
-        before = self.merge_count()
+    def test_next_resume_merge_cut_off_merges_the_task_once(self):
+        # Each point is a git call of the merge: the call ends right before it.
+        cases = [("before_the_squash_commit", "commit"), ("before_the_fast_forward", "--ff-only"),
+                 ("before_the_merged_line", "-D")]
+        for number, (condition, point) in enumerate(cases):
+            with self.subTest(condition):
+                # Arrange
+                if number:
+                    self.tearDown()
+                    self.setUp()
+                self.engine("next")
+                self.implement(self.change, "csv")
+                self.engine("next", "csv")
+                self.review(self.change, "csv", 1, "approve")
+                cut = run_cut_off(self.repository, point, "next", "csv")
 
-        # Act
-        result = self.engine("next", "csv")
+                # Act
+                result = self.engine("next", "--resume")
 
-        # Assert
-        self.assertEqual(result.lines[0], "merged csv")
-        self.assertEqual(self.merge_count(), before)
+                # Assert
+                self.assertEqual(cut, CUT_OFF)
+                self.assertEqual(result.lines[0:2],
+                                 ["merged csv", "start audectra-change:senior-implementer size round 1"])
+                self.assertEqual(git_lines(self.repository, "log", "--format=%s"), ["feat: add csv", "init"])
+                self.assertEqual(self.events(self.change).count("merged csv"), 1)
+                self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
 
-    def test_next_task_branch_already_merged_logs_merged_without_merging_again(self):
-        # Arrange
-        self.engine("next")
-        self.implement(self.change, "csv")
-        self.engine("next", "csv")
-        self.review(self.change, "csv", 1, "approve")
-        git(self.repository, "merge", "-q", "--no-ff", "--no-edit", "change/export/csv")
+    def test_next_record_differs_from_its_approved_copy_starts_nothing(self):
+        cases = [("spec.md", "approved.md"), ("plan.md", "approved/plan.md"),
+                 ("tasks/csv/task.md", "approved/tasks/csv/task.md")]
+        for record, copy in cases:
+            with self.subTest(record):
+                # Arrange
+                approved = read_file(self.change.folder, record)
+                write_file(self.change.folder, record, approved + "\nOne more line.\n")
 
-        # Act
-        result = self.engine("next", "csv")
+                # Act
+                result = self.engine("next")
+                write_file(self.change.folder, record, approved)
 
-        # Assert
-        self.assertEqual(result.lines[0], "merged csv")
-        self.assertEqual(self.merge_count(), 1)
+                # Assert
+                self.assertRegex(result.lines[0], f"^wait: {record} not as approved; ")
+                self.assertEqual(result.lines[1:], [
+                    f"  git diff --no-index {self.change.folder / copy} {self.change.folder / record}"])
+                self.assertEqual(result.code, 1)
+                self.assertEqual([event for event in self.events(self.change) if event.startswith("run")], [])
 
-    def test_next_amendment_open_starts_nothing(self):
+    def test_next_amendment_approved_builds_to_the_new_text(self):
         # Arrange
         update_file(self.change.folder, "tasks/csv/task.md", r"src/csv\.ps1", "src/csv.ps1, src/report.ps1")
+        self.engine_ok("log", "gate", "gate=amendment")
 
         # Act
         result = self.engine("next")
 
         # Assert
-        self.assertEqual(result.lines,
-                         ["wait: an amendment is open; ask with digest amendment, log gate gate=amendment, then run next"])
-        self.assertEqual(result.code, 1)
+        self.assertEqual(result.lines[0], "start audectra-change:implementer csv round 1")
+        self.assertTrue([line for line in result.lines if "change only src/csv.ps1, src/report.ps1;" in line])
 
     @unittest.skipUnless(os.name == "nt", "only Windows refuses to delete an open file")
     def test_next_worktree_cannot_be_removed_is_left_and_named(self):
@@ -363,7 +458,7 @@ class NextThroughTheTasksTests(NextCase):
         self.implement(self.change, "csv")
         self.engine("next", "csv")
         self.review(self.change, "csv", 1, "approve")
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
 
         # Act
         # Readable for git status, but not deletable while it is open.
@@ -379,7 +474,6 @@ class NextTasksWithNothingBetweenThemTests(NextCase):
     def test_next_two_independent_tasks_start_together(self):
         # Arrange
         update_file(self.change.folder, "tasks/size/task.md", r"after: \[csv\]", "after: []")
-        commit_all(self.repository, "size waits for nothing")
         self.engine_ok("log", "gate", "gate=plan")
 
         # Act
@@ -402,7 +496,7 @@ class NextResumeTests(NextCase):
 
     def test_next_resume_cut_off_implementer_restarts_the_round_from_its_commit(self):
         # Arrange
-        worktree = self.repository / ".worktrees" / "csv"
+        worktree = self.change.worktree("csv")
         write_file(worktree, "src/csv.ps1", "# half done")
         commit_all(worktree, "half")
         write_file(worktree, "scratch.txt", "uncommitted")
@@ -456,19 +550,22 @@ class NextResumeTests(NextCase):
         ])
         self.assertEqual(result.code, 1)
 
-    def test_next_resume_cut_off_reviewer_restarts_the_review(self):
-        # Arrange
-        self.implement(self.change, "csv")
-        self.engine("next", "csv")
-        self.review(self.change, "csv", 1, "approve")
+    def test_next_resume_cut_off_round_had_written_its_record_sends_the_new_run_back(self):
+        for agent in ("implementer", "reviewer"):
+            with self.subTest(agent):
+                # Arrange
+                self.implement(self.change, "csv")
+                if agent == "reviewer":
+                    self.engine("next", "csv")
+                    self.review(self.change, "csv", 1, "approve")
+                restarted = self.engine("next", "--resume")
 
-        # Act
-        result = self.engine("next", "--resume")
+                # Act
+                result = self.engine("next", "csv")
 
-        # Assert
-        self.assertEqual(result.lines[1], "start audectra-change:reviewer csv round 1")
-        self.assertFalse(Path(self.repository, ".worktrees", "csv", self.change.path,
-                              "tasks", "csv", "review-1.md").exists())
+                # Assert
+                self.assertEqual(restarted.lines[1], f"start audectra-change:{agent} csv round 1")
+                self.assertEqual(result.lines[0], f"send back audectra-change:{agent} csv")
 
     def test_next_resume_cap_hold_left_open_prints_it_again_and_logs_nothing(self):
         # Arrange
@@ -499,7 +596,8 @@ class NextResumeTests(NextCase):
         # Assert
         self.assertEqual(result.lines, [
             "hold csv: merging change/export/csv conflicts in src/csv.ps1",
-            "  in .worktrees/csv merge export into change/export/csv, resolve it and commit there, then run next csv",
+            "  in .audectra/changes/export/worktrees/csv merge export into change/export/csv, resolve it and commit there, "
+            "then run next csv",
         ])
         self.assertEqual(result.code, 1)
         self.assertEqual(self.events(self.change), before)

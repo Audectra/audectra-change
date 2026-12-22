@@ -1,28 +1,15 @@
-"""The engine's worktrees live under .worktrees/ in the repository, which
-git is told to ignore once, in the repository's own exclude file."""
+"""The engine's worktrees live under worktrees/ in the change's folder,
+which git ignores with the rest of the records."""
 
 import os
-import re
 import shutil
 
 from core import join
-from git import check_git, run_git
-from text import write_text
+from git import run_git
 
 
-def add_worktree_exclude(root):
-    relative = check_git(root, "rev-parse", "--git-path", "info/exclude").output[0]
-    path = join(root, relative)
-    text = ""
-    if os.path.isfile(path):
-        with open(path, "rb") as file:
-            text = file.read().decode("utf-8-sig", errors="replace")
-    if ".worktrees/" in re.split(r"\r?\n", text):
-        return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    if text and not text.endswith("\n"):
-        text += "\n"
-    write_text(path, text + ".worktrees/\n")
+def worktree_path(change, name):
+    return join(change.folder, "worktrees", name)
 
 
 def remove_worktree(root, path):

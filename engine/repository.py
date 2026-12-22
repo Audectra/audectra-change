@@ -1,13 +1,12 @@
-"""Where the repository and a change folder are."""
+"""Where the repository and a change's records are."""
 
 import os
-import re
 from dataclasses import dataclass
 
 from core import Stop, display_path, join
-from git import check_git, run_git
+from git import run_git
 
-KEBAB = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+RECORDS = ".audectra/changes"
 
 
 def repository_root():
@@ -20,13 +19,13 @@ def repository_root():
 
 def change_folder_of(path):
     """The change folder a record sits in: the directory right under
-    docs/changes/ among the record's parents."""
+    .audectra/changes/ among the record's parents."""
     directory = os.path.dirname(path)
     while True:
         parent = os.path.dirname(directory)
         if parent == directory:
             return None
-        if os.path.basename(parent) == "changes" and os.path.basename(os.path.dirname(parent)) == "docs":
+        if parent.replace("\\", "/").endswith(f"/{RECORDS}"):
             return directory
         directory = parent
 
@@ -36,10 +35,6 @@ def current_branch(root):
     if result.code:
         raise Stop("HEAD is detached; check out the change branch first")
     return result.output[0]
-
-
-def head_commit(root):
-    return check_git(root, "rev-parse", "HEAD").output[0]
 
 
 @dataclass
@@ -53,41 +48,11 @@ class Change:
         return display_path(self.root, self.folder)
 
 
-def folders_named(root, name):
-    """The folders docs/changes/<yyyy-mm-dd>-<name>/."""
-    changes = join(root, "docs/changes")
-    if not os.path.isdir(changes):
-        return []
-    pattern = re.compile(r"\d{4}-\d{2}-\d{2}-" + re.escape(name))
-    return [entry for entry in sorted(os.listdir(changes))
-            if pattern.fullmatch(entry) and os.path.isdir(join(changes, entry))]
-
-
-def find_open_change(root):
-    """The open change: the folder whose name is the current branch, or
-    nothing."""
-    name = current_branch(root)
-    folders = folders_named(root, name)
-    if len(folders) > 1:
-        raise Stop(f"more than one change folder for {name}: {', '.join(folders)}")
-    if folders:
-        return Change(root, name, join(root, "docs/changes", folders[0]))
-    return None
-
-
 def open_change(root):
-    change = find_open_change(root)
-    if not change:
-        name = current_branch(root)
-        raise Stop(f"no change on branch {name}: docs/changes/ has no <date>-{name} folder")
-    return change
-
-
-def change_value(change, key):
-    """A frontmatter value of the change's change.md, or nothing before it
-    is written."""
-    from records import read_record
-    path = join(change.folder, "change.md")
-    if os.path.isfile(path):
-        return read_record(path).frontmatter.get(key)
-    return None
+    """The change being built: the records folder named as the current
+    branch."""
+    name = current_branch(root)
+    folder = join(root, RECORDS, name)
+    if not os.path.isdir(folder):
+        raise Stop(f"no change on branch {name}: there is no {RECORDS}/{name}/")
+    return Change(root, name, folder)

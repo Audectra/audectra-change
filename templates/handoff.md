@@ -1,5 +1,7 @@
 # Handoff
 
+## Commit message
+
 ## Changed files
 
 ## Proofs

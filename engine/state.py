@@ -3,9 +3,7 @@ session remembers."""
 
 from dataclasses import dataclass
 
-from core import join
-from git import check_git
-from plan import done_steps, review_verdict
+from plan import done_steps, review_path, review_verdict
 
 
 @dataclass
@@ -77,6 +75,7 @@ def fixup_cycle(change, entries):
     unanswered = []
     current = []
     is_open = stopped = False
+    reviewed = None
     for entry in entries:
         fixup = entry.task == "fixup"
         cause = None
@@ -86,14 +85,13 @@ def fixup_cycle(change, entries):
                            if entry.fields.get(step.key) and entry.fields[step.key] != "0"]
                 cause = f"the done rule failed: {'; '.join(failing)}"
         elif entry.event == "returned":
-            file = entry.fields.get("file") or ""
-            if entry.task == "integration" and file.startswith("review-") and file.endswith(".md") \
-                    and file[len("review-"):-len(".md")].isdigit() \
-                    and review_verdict(change, "integration", int(file[len("review-"):-len(".md")])) == "changes":
-                cause = f"the integration review {join(change.folder, 'tasks/integration', file)} asks for changes"
+            if entry.task == "integration" and review_verdict(change, "integration", reviewed) == "changes":
+                cause = f"the integration review {review_path(change, 'integration', reviewed)} asks for changes"
         elif entry.event == "fixup":
-            cause = f"the session's finding: {entry.fields.get('what', '')}"
+            cause = entry.fields.get("what", "")
         elif entry.event == "run":
+            if entry.task == "integration":
+                reviewed = entry.fields.get("round")
             if fixup and not is_open and entry.fields.get("agent") != "reviewer":
                 is_open = True
                 current = list(waiting)
@@ -114,25 +112,4 @@ def fixup_cycle(change, entries):
         elif cause:
             waiting.append(cause)
     return FixupCycle(is_open, current if is_open else list(waiting), unanswered)
-
-
-def amendment_gate(entries):
-    """The last plan or amendment gate, whose commit an amendment differs
-    from."""
-    gates = [entry for entry in entries
-             if entry.event == "gate" and entry.fields.get("gate") in ("plan", "amendment")]
-    return gates[-1] if gates else None
-
-
-def amendment_paths(change):
-    return [f"{change.path}/change.md", f"{change.path}/plan.md", f"{change.path}/tasks/*/task.md"]
-
-
-def amendment(change, entries):
-    """change.md, plan.md and each task.md against the commit of the last
-    plan or amendment gate, as a diff stat; nothing before the plan's gate."""
-    gate = amendment_gate(entries)
-    if not gate:
-        return []
-    return check_git(change.root, "diff", "--stat", gate.fields.get("commit", ""), "--", *amendment_paths(change)).output
 
