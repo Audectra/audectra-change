@@ -50,7 +50,8 @@ is `audectra-change:implementer`.
 
 Run `python tests/run.py` (`python3` where that is its name). It needs
 Python 3.10 or later and Git with its bash, and runs every test: the engine's, and the reference checks between the plugin's
-files. A stale reference fails silently, since nothing errors and a session
+files. It runs them in several processes, so a test shares no file with
+another; arguments narrow it to the test names that hold one of them. A stale reference fails silently, since nothing errors and a session
 or an agent just runs without the rule it was meant to have. Each rule
 below that a reference check holds names its check, and each check has a
 case in the suite that makes it fail.
@@ -124,9 +125,12 @@ a skill is good, so a change to one is held by how it is made, and graded on wha
 ## Walking a change
 
 A walk is one change taken through the phases by a person, in a
-scratch repository outside this one, with the plugin loaded from this
-checkout: `claude --plugin-dir <this repository>`. A fix made here is
-live in the next session started that way.
+scratch repository outside this one, with `claude --plugin-dir <copy>`. The
+copy holds `skills`, `templates`, `agents`, `engine`, `bin` and
+`.claude-plugin` and nothing else: a session that finds `docs/` or this file
+beside its skills reads there what it is being tested on. An installed
+version of the plugin is turned off for the walk. A fix made here is live
+once it is copied over and a new session started.
 
 The person at the keyboard answers as on real work, does not repair
 the plugin mid-run, and does not help the session past a place where
