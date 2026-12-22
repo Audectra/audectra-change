@@ -54,6 +54,13 @@ result, together in one dialog, each option saying what it does and what it
 trades off, your recommendation first. Research outside the repository
 waits for those answers: they can make it needless.
 
+## The full test suite
+
+It runs at most once in a whole small change: after the review's fixes, as
+the last step of the build, and only where the repository asks for it or you
+cannot tell which checks are affected. Never before that, not to see where
+the code stands either: it can take longer than all the rest.
+
 ## 1. Spec
 
 Load `audectra-change:spec-bar`. Read the repository's `AGENTS.md` or
@@ -112,9 +119,7 @@ No question. Write `plan.md` in a few lines:
 - the change's own files, each listed before you first write to it, also
   later in the build;
 - the setup a fresh checkout needs, and the checks this diff can affect, as
-  commands. The full test suite is among them only where the repository
-  asks for it or you cannot tell which checks are affected. It then runs
-  once in the whole change, at the end, and never on the unchanged code;
+  commands, and whether the full suite is due;
 - **Progress**, a line added as each step of the build ends: the step, the
   commit, and what a review left open. A new session starts from it.
 
