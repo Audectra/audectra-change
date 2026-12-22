@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews one commit of a change against its approved spec, or one task or the whole branch of a large change's build, and writes its review file. Started fresh for every review, by audectra-change:open with the lines it wrote or by audectra-change:build-stage with the brief the engine printed; it is not for a review asked for outside a change.
+description: Reviews one commit of a change against its approved spec, or one task or the whole branch of a large change's build, and writes its review file. Started fresh for every review, by audectra-change:open with the lines it wrote or by audectra-change:large-stage with the brief the engine printed; it is not for a review asked for outside a change.
 model: opus
 skills:
   - audectra-change:spec-bar

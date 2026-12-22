@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Builds one round of one task of a change's build that its plan puts on the standard tier, or one round of the fix-ups after the last merge where no task is on the high tier, in the worktree its brief names, and ends on a committed handoff. Started by audectra-change:build-stage with the brief the engine printed; it is not for a coding request made outside a build.
+description: Builds one round of one task of a change's build that its plan puts on the standard tier, or one round of the fix-ups after the last merge where no task is on the high tier, in the worktree its brief names, and ends on its work committed and a handoff. Started by audectra-change:large-stage with the brief the engine printed; it is not for a coding request made outside a build.
 model: sonnet
 skills:
   - audectra-change:spec-bar
@@ -20,8 +20,8 @@ brief and every record it names before anything else.
 
 A fix-up has no `task.md`:
 its brief names what the round answers under fix, a red done rule, an
-integration review asking for changes or the session's own finding, and
-`change.md` is what it is held to.
+integration review asking for changes, a statement that changed or the
+session's own finding, and the approved spec is what it is held to.
 
 You share no memory with the session, the round before you or the reviewer
 after you, and nobody is there to answer a question. How you work is
@@ -30,6 +30,6 @@ after you, and nobody is there to answer a question. How you work is
 `audectra-change:evidence-bar`, and how a commit reads is
 `audectra-change:commit-bar`; all four are loaded.
 
-Your final message is the path of the handoff you committed, and nothing
-the handoff already says: the session reads the file. What you did not
-commit is gone when you stop.
+Your final message is the path of your handoff, and nothing the handoff
+already says: the session reads the file. Work you did not commit is gone
+when you stop.

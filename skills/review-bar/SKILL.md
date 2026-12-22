@@ -50,6 +50,8 @@ before you read the diff.
   asked for, a section, an option, a file, a minor one; a behaviour nothing
   decided, a line under For the user. Leave out what any way of building it
   would need: a user shown every edge stops reading them.
+- **The commit message** in a handoff: one that does not say what the diff
+  does, or breaks the repository's own rule for it, is a minor finding.
 - **Text an agent reads**: judge the two transcripts the brief names, the
   run on the old text and the run on the new, to
   `audectra-change:guideline-bar`, and repeat neither.
@@ -82,12 +84,11 @@ neither.
   and the sibling comes back.
 - **Satisfied when** gives the shape to reach in the diff's own terms,
   never code to paste: you would be grading your own words next.
-- **Cite, never restate**: `path:line`, the slug, the section.
+- **Cite, never restate**: `path:line`, the statement's number, the section.
 - **A doubt you could not settle** is tested or written down; one left out
   ships under your verdict.
 
-On a rework, the review before yours is in the task's folder of the
-change, in the user's checkout: say of each of its findings whether it is
+On a rework, the brief names the review before yours: say of each of its findings whether it is
 settled, then grade what changed since and what that could break, with no
 new finding on a line nobody touched. A fix-up has no `task.md`: grade it
 against what its brief names under fix. The integration review has no

@@ -1,6 +1,6 @@
 ---
 name: evidence-bar
-description: The bar on any claim a change's records make - a proof as the command, where it ran and what it printed; a test that proves a statement only if it fails without the change; a claim of completeness that names what was searched, for what and how; and whatever was not checked marked unverified. Held by audectra-change:plan-stage for the plan's facts and audectra-change:close-stage for what close.md reports, and preloaded into every agent - the implementers for the handoff, audectra-change:reviewer for its review and for grading the handoff, audectra-change:critic for what it says it read. It is not a request to start work.
+description: The bar on any claim a change's records make - a proof as the command, where it ran and what it printed; a test that proves a statement only if it fails without the change; a claim of completeness that names what was searched, for what and how; and whatever was not checked marked unverified. Held by audectra-change:open for what result.md reports, and preloaded into every agent - the implementers for the handoff, audectra-change:reviewer for its review and for grading the handoff, audectra-change:critic for what it says it read. It is not a request to start work.
 user-invocable: false
 ---
 

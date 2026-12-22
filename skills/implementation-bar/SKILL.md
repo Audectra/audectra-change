@@ -19,15 +19,13 @@ shell call. Every file path you write is absolute and under the worktree,
 and every shell call names it: git as `git -C <worktree>`, anything else as
 `cd <worktree> && <command>`. A relative path writes to the user's
 checkout, and the engine holds the task on it. The records the brief names
-in the user's checkout are read there and never edited. The one place
-outside it is a proof worktree `audectra-change:guideline-bar` makes and
-removes.
+in the user's checkout are read there and never edited; your handoff, and
+a transcript it names, are all you write there.
 
-Commit on the task branch only, each proven step as its own commit, its
-message to `audectra-change:commit-bar`; never push. When the handoff is
-committed nothing of yours is left: an edit not proven is reverted, and a
-file your runs wrote that git does not ignore is removed, or the engine
-holds the task. A git lock is another run still writing: wait it out,
+Commit on the task branch only, and never push. Those commits become one, so
+their messages are thrown away. When you stop nothing of yours is left
+uncommitted: an edit not proven is reverted, and a file your runs wrote that
+git does not ignore is removed, or the engine holds the task. A git lock is another run still writing: wait it out,
 never delete it.
 
 ## Tests first
@@ -48,37 +46,39 @@ library's own behaviour. A test beyond the statements sits at the
 cheapest level that proves the behaviour, and a further input is a
 further case only for a different rule or boundary.
 
-Before the handoff, the done rule in `plan.md` passes in the worktree after
-the brief's setup. A check the repository's own harness cannot run is fixed
-in a commit of its own and reported as a deviation, never replaced by
-another command reported as that check.
+Before the handoff, the checks your diff can affect pass in the worktree
+after the brief's setup. Never run the full suite: it runs once every task
+is merged, and a run of yours only adds its wait. A check you could not run
+is reported as not run, never replaced by another under its name.
 
 ## No id in the code
 
-Nothing you write into the code says where it came from: no slug, task id,
-finding, change folder or work item, in source, a comment or a test's name.
+Nothing you write into the code says where it came from: no statement's
+number, task id, finding, change name or work item, in source, a comment or a test's name.
 It points into records the code's next reader does not have. Beyond what
 the repository's own rules demand, a comment is written only where the
 code cannot show what it does or why, or to
 warn of a trap: one that restates the code is a second copy that drifts.
 It says why in words that stand without the change, and a test
-is named for the behaviour it shows. The records under `docs/changes/` are
-not code.
+is named for the behaviour it shows.
 
 ## A view
 
 Built from the components, styles and words the repository already has:
-read the views beside it first. Every state `change.md` gives it is built,
+read the views beside it first. Every state the spec gives it is built,
 not left to a default, and nothing outside the scope is restyled.
 
 ## The handoff
 
-From its template, at the brief's path, committed last; a rework rewrites
-it whole. Its claims meet `audectra-change:evidence-bar`.
+From its template, at the brief's path, written last and never committed; a
+rework writes a new one, whole. Its claims meet `audectra-change:evidence-bar`.
 
+- **The commit message** is the one the whole task becomes on the change's
+  branch, to `audectra-change:commit-bar`, written plain, with every round's
+  work in it.
 - A statement the code does only in part is marked `in part:`, with what
   is missing; each statement names the tests that fail without it.
-- Every departure from `task.md` and `change.md` is a deviation, the ones
+- Every departure from `task.md` and the spec is a deviation, the ones
   you judge improvements included: the reviewer rules only on what is
   listed.
 - A decision the records left open is a line under Could not settle only

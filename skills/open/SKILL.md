@@ -23,7 +23,7 @@ drop one, or whether to start the new one; a request that plainly names one
 is the answer, and with no request and only one open, take that one up
 without asking. Before you leave an unfinished change, commit its own files
 on its branch and note in `plan.md` that the commit is unfinished; the build
-later amends it. A dropped change gets a `result.md` that says so, and its
+later amends it. A large change has nothing to commit. A dropped change gets a `result.md` that says so, and its
 branch stays the user's.
 
 **Taking one up**, go on from what the files and the branch show, never
@@ -34,7 +34,8 @@ from memory:
 - `spec.md` differs from `approved.md`: show the difference and ask.
 - approved, no `plan.md`: plan, at the size and from the base the spec
   names. A spike is answered.
-- `plan.md`: go on after the last step its progress names.
+- `plan.md`: go on after the last step its progress names; a large change
+  goes on in `audectra-change:large-stage`.
 
 **The user's work stays theirs.** The change's own files are those `plan.md`
 lists, and every other uncommitted file is the user's, whenever it appeared:
@@ -95,7 +96,8 @@ on a no, put `approved.md` back over `spec.md`.
 **Large** is a change one run cannot carry, or one the user wants built
 that way. One run carries a feature across several projects with its tests,
 more than a thousand lines; that parts could be built side by side is no
-reason. Open `audectra-change:plan-stage` for it.
+reason. Open `audectra-change:large-stage` for it: it plans and builds, and
+comes back here at Close.
 
 ## 4. Plan
 
@@ -144,7 +146,8 @@ them to commit it or put it away first.
 
 **A build that proves too big** for one run stops. Tell the user, and ask
 whether to commit the work as the base for a large change or to discard the
-change's own files.
+change's own files. Either way write `size: large` into `spec.md` and open
+`audectra-change:large-stage`, whose gate shows that difference.
 
 ## 6. Close
 
@@ -158,7 +161,7 @@ in too: nobody else passes it on.
 Where the user's `CLAUDE.md` or the repository's `AGENTS.md` names a place
 for change records, copy `spec.md` and `result.md` there, in a folder of
 the change's name. Where that place is in the repository, amend the commit
-with them; a spike has no commit, so leave them uncommitted and say so.
+with them, a large change's last one; a spike has no commit, so leave them uncommitted and say so.
 Where none is named, copy nothing and do not ask.
 
 Tell the user what was built, what is unverified, what to check, and the
