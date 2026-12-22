@@ -271,8 +271,11 @@ not be scoped to the plugin's agents and would not see the shell.
 
 ## Open points
 
-- **Not walked yet:** a spike, a change to text an agent reads, feedback
-  after close, a second code review, a small build that proves too big, and
-  in a large build a rework, a fix-up, an amendment, a conflict, a refusing
-  hook and the cap. The engine's part of the last six has tests.
+- **Not walked yet:** a spike, a change to text an agent reads, feedback on
+  a small change after its close, a second code review, a small build that
+  proves too big, and in a large build a conflict, a refusing hook and the
+  cap. The engine's part of the last three has tests.
+- **A session may run the full suite while it writes the spec**, on code it
+  has not changed. Both walks in a repository whose suite took minutes did,
+  the second against a rule that forbade it.
 - **Untested:** macOS.
