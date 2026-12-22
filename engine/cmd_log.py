@@ -10,8 +10,10 @@ from approval import approve, approved_folder, approved_path
 from core import Stop, join
 from lock import engine_lock
 from log import add_log_entry, read_log
-from records import plan_task_ids
+from plan import plan_tasks
+from records import plan_task_ids, read_record, statement_rows
 from repository import open_change, repository_root
+from state import task_states
 
 # For each event the session logs: the keys it takes, and those it needs.
 SESSION_EVENTS = {
@@ -66,19 +68,46 @@ def log_cap(change, fields):
     add_log_entry(change, "gate", task, {"gate": "cap", "choice": fields["choice"]})
 
 
+def changed_after_merge(change, entries):
+    """What the merged code no longer follows: each statement a merged task
+    carries whose row in spec.md is not the approved one, and each approved
+    one that is gone. One a task still to merge carries is that task's."""
+    old = statement_rows(read_record(approved_path(change, "spec.md")))
+    new = statement_rows(read_record(join(change.folder, "spec.md")))
+    carriers = {}
+    for folder in (approved_folder(change), change.folder):
+        for task in plan_tasks(folder):
+            for number in task.statements:
+                carriers.setdefault(number, set()).add(task.id)
+    merged = {state.task for state in task_states(entries, []) if state.merged}
+    causes = []
+    for number in dict.fromkeys([*old, *new]):
+        if old.get(number) == new.get(number) or not carriers.get(number) or carriers[number] - merged:
+            continue
+        was = f"; it was: {old[number][0]}" if number in old else ""
+        what = "is new" if number not in old else "changed" if number in new else "is gone"
+        causes.append(f"statement {number} {what} since its task merged{was}")
+    return causes
+
+
 def log_approval(change, gate):
-    """The copies come before the line: a call cut off between them leaves
-    a plan with no yes, or an amendment approved, never a yes without its
-    copies."""
-    planned = any(entry.event == "gate" and entry.fields.get("gate") == "plan" for entry in read_log(change.folder))
+    """The line comes last: a call cut off before it leaves a plan with no
+    yes, or an amendment to ask again or already approved, never a yes
+    without its copies nor an approved statement nothing builds."""
+    entries = read_log(change.folder)
+    planned = any(entry.event == "gate" and entry.fields.get("gate") == "plan" for entry in entries)
     if gate == "plan":
         for path in (approved_path(change, "spec.md"), join(change.folder, "plan.md")):
             if not os.path.isfile(path):
                 raise Stop(f"there is no {path}; the plan's gate comes after the spec's approval and the plan")
     elif not planned:
         raise Stop("the plan's gate has no yes yet, so nothing is an amendment")
+    causes = changed_after_merge(change, entries) if planned else []
+    for cause in causes:
+        add_log_entry(change, "fixup", fields={"what": cause})
     approve(change)
     add_log_entry(change, "gate", fields={"gate": gate})
+    return [f"fix-up: {cause}" for cause in causes]
 
 
 def run(args):
@@ -94,6 +123,7 @@ def run(args):
     root = repository_root()
     with engine_lock(root):
         change = open_change(root)
+        output = []
         if event == "fixup":
             add_log_entry(change, "fixup", fields={"what": fields["what"]})
         elif fields["gate"] == "cap":
@@ -103,5 +133,5 @@ def run(args):
         elif "task" in fields or "choice" in fields:
             raise Stop("only gate=cap takes a task and a choice")
         else:
-            log_approval(change, fields["gate"])
-        return [f"logged {event}"], 0
+            output = log_approval(change, fields["gate"])
+        return [f"logged {event}", *output], 0

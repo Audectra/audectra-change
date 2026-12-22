@@ -12,7 +12,7 @@ and the agents still running (running: <agent> <task> round <n>)."""
 import os
 import tempfile
 
-from approval import approved_path, unapproved
+from approval import approved_folder, approved_path, unapproved
 from brief import brief, task_branch, written_file
 from core import Stop, display_path, join
 from git import check_git, run_git
@@ -32,7 +32,7 @@ COUNTED_ROUNDS = 3
 class Build:
     def __init__(self, change):
         self.change = change
-        self.tasks = plan_tasks(change)
+        self.tasks = plan_tasks(approved_folder(change))
         self.entries = []
         self.states = []
         self.output = []
@@ -452,7 +452,12 @@ def after_task_step(build):
     entries = build.entries
     last_merge = max((index for index, entry in enumerate(entries) if entry.event == "merged"), default=-1)
     last_done = max((index for index, entry in enumerate(entries) if entry.event == "done-rule"), default=-1)
-    if last_done < 0 or last_done < last_merge:
+    if last_done < last_merge or last_done < 0:
+        # What is already known to be missing is built first, so the done
+        # rule and the integration review read the whole change once.
+        if cycle.cause:
+            start_fixup_cycle(build)
+            return
         build.output.append("run done")
         return
     integration = build.state("integration")

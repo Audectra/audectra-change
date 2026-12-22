@@ -4,7 +4,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from approval import approved_folder, approved_path
+from approval import approved_path
 from core import Stop, join
 from records import (frontmatter_list, plan_task_ids, read_record, read_record_table, read_template,
                      table_cell)
@@ -48,10 +48,12 @@ def done_steps(change):
     return steps
 
 
-def plan_tasks(change):
+def plan_tasks(folder):
+    """The tasks of the plan in a folder: the approved copies', or the
+    change's own while it is being amended."""
     tasks = []
-    for task in plan_task_ids(approved_folder(change)):
-        path = approved_path(change, f"tasks/{task}/task.md")
+    for task in plan_task_ids(folder):
+        path = join(folder, f"tasks/{task}/task.md")
         record = read_record(path) if os.path.isfile(path) else None
         if not record:
             tasks.append(Task(task))

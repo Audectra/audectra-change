@@ -109,6 +109,44 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         self.assertEqual(git_lines(self.repository, "log", "--name-only", "--format="),
                          ["src/fixup.ps1", "src/size.ps1", "src/csv.ps1"])
 
+    def test_next_statement_amended_after_its_task_merged_starts_a_fixup(self):
+        cases = [
+            ("changed", r"\| 1 \| The report exports as CSV\.", "| 1 | The report exports as TSV.",
+             "statement 1 changed since its task merged; it was: The report exports as CSV."),
+            ("gone", r"\| 1 \|.*\n", "", "statement 1 is gone since its task merged; it was: The report exports as CSV."),
+            ("new", r"(?=\| 2 \|)", "| 3 | It names its author. | a test |\n", "statement 3 is new since its task merged"),
+        ]
+        for number, (condition, pattern, replacement, cause) in enumerate(cases):
+            with self.subTest(condition):
+                # Arrange
+                if number:
+                    self.tearDown()
+                    self.setUp()
+                update_file(self.change.folder, "spec.md", pattern, replacement)
+                if condition != "changed":
+                    update_file(self.change.folder, "tasks/csv/task.md", r"statements: \[1\]",
+                                "statements: []" if condition == "gone" else "statements: [1, 3]")
+                self.engine_ok("log", "gate", "gate=amendment")
+
+                # Act
+                result = self.complete_task("size")
+
+                # Assert
+                self.assertEqual(result.lines[0:2],
+                                 ["merged size", "start audectra-change:senior-implementer fixup round 1"])
+                self.assertEqual(self.lines_like(result, "  fix: "), [f"  fix: {cause}"])
+
+    def test_next_statement_amended_before_its_task_merged_starts_no_fixup(self):
+        # Arrange
+        update_file(self.change.folder, "spec.md", "The export names its size", "The export names its size in KB")
+        self.engine_ok("log", "gate", "gate=amendment")
+
+        # Act
+        result = self.complete_task("size")
+
+        # Assert
+        self.assertEqual(result.lines, ["merged size", "run done"])
+
     def test_next_last_task_merged_asks_for_the_done_rule(self):
         # Arrange
         self.implement(self.change, "size")
@@ -210,14 +248,12 @@ class NextAfterTwoTasksTests(NextAfterTasksCase):
         # Arrange
         self.start_fixup()
         self.engine_ok("log", "fixup", "what=the size line rounds down")
-        self.complete_task("fixup")
-        self.engine("done")
 
         # Act
-        result = self.engine("next")
+        result = self.complete_task("fixup")
 
         # Assert
-        self.assertEqual(result.lines[0], "start audectra-change:senior-implementer fixup round 2")
+        self.assertEqual(result.lines[0:2], ["merged fixup", "start audectra-change:senior-implementer fixup round 2"])
         self.assertEqual(self.lines_like(result, "  fix: "), ["  fix: the size line rounds down"])
 
     def test_next_fixup_merged_runs_the_done_rule_again_and_not_the_integration_review(self):

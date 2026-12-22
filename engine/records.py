@@ -208,9 +208,11 @@ def record_shape_errors(record, template):
     return errors
 
 
-def statement_ids(spec):
+def statement_rows(spec):
+    """Each statement by its number: its behaviour and how it is checked."""
     table = read_record_table(spec, read_template("spec.md"), "Statements")
-    return [table_cell(table, row, "#") for row in table.rows] if table else []
+    return {table_cell(table, row, "#"): (table_cell(table, row, "Behaviour"), table_cell(table, row, "Checked by"))
+            for row in (table.rows if table else [])}
 
 
 def spec_errors(record):
@@ -316,7 +318,7 @@ def plan_errors(record, change_folder):
         errors.append(RecordError(0, "no spec.md beside it"))
     elif spec_errors(spec):
         errors.append(RecordError(0, "spec.md fails its own check, so its statements may be read wrong; check it first"))
-    statements = statement_ids(spec) if spec else []
+    statements = statement_rows(spec) if spec else {}
     carried = set()
     for task, (line, task_record) in tasks.items():
         for number in frontmatter_list(task_record, "statements"):
