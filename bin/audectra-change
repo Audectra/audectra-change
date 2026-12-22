@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the engine in Python and passes every argument and the exit code
-# through. It is bash because a skill's load-time line runs in bash.
+# through. It is bash because the skills' grant and their calls are Bash's.
 # Only builtins run before Python is found, so a bare PATH still gets the
 # message below.
 source=${BASH_SOURCE[0]}

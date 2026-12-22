@@ -197,8 +197,8 @@ follows is particular to this plugin.
   directory and the loader goes by the name. `find_name_mismatch`.
 - A skill that runs the engine, naming one of its commands as
   `audectra-change <command>`, carries
-  `allowed-tools: Bash(audectra-change *)`. Without it, auto mode skips
-  its load-time line and default mode refuses to load it.
+  `allowed-tools: Bash(audectra-change *)`. Without it,
+  default mode asks the user before each call.
   `find_missing_grant`.
 - A name says what sort of skill it is, and only a command is in the
   user's menu. A stage's directory ends in `-stage`, a discipline skill's in
@@ -267,7 +267,7 @@ follows is particular to this plugin.
 ## Writing an agent file
 
 An agent file is short and describes a run: one task, started with a brief,
-or one reading of a file, started with its path,
+or one reading of a spec, started with the request and its path,
 ending in a final message that is the only thing that reaches anyone. It
 says nothing about any one repository, so it works in every repository the
 plugin is installed into; what an agent must hold to is in its preloaded

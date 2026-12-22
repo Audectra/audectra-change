@@ -84,7 +84,7 @@ Change records are kept in docs/changes/.
 - **The engine**, the command `audectra-change` in `bin/`, drives a large
   build: which agent starts next, what each one is told, when a task merges
   and how a cut-off build goes on. A small change does not use it.
-- **Templates** under `templates/` own the shape of every record.
+- **Templates** under `templates/` own the shape of the records.
 
 ## How it differs
 

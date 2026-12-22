@@ -107,7 +107,8 @@ reviewer and no implementer runs it.
 
 ## A large change
 
-The session plans and drives; it writes none of the code.
+The session plans and drives; it writes none of the code but what resolves a
+conflict or a refused commit.
 
 - **The plan** is `plan.md`, with the done rule as commands, the review
   skills the repository has, the expected agent runs and the task ids, and a
@@ -121,11 +122,13 @@ The session plans and drives; it writes none of the code.
 - **The build** is the engine's `next`: the session does what each call
   prints. One worktree per task, a fresh implementer and a fresh reviewer
   per round; tasks that wait for nothing unmerged run together; two reworks,
-  then the user.
+  then the user. For fix-ups that count starts again at each done rule that
+  passed.
 - **A merged task is one commit**, with the message its handoff gives. It is
   made in the task's own worktree, whose setup a hook may need, and the
   change's branch is then fast-forwarded to it. A conflict or a hook that
-  refuses it holds the task and leaves nothing in the user's checkout.
+  refuses it holds the task and leaves nothing in the user's checkout. What
+  is then committed on the task's branch gets a review before it merges.
 - **After the last merge** the done rule runs in a fresh worktree, then one
   review of the whole branch where there are several tasks. A red done rule,
   a review asking for changes or a finding of the session's becomes a
@@ -146,7 +149,7 @@ is one branch, one commit and one reviewer, which prose carries.
 
 | Command | What it holds |
 |---|---|
-| `check <file>` | a spec, plan, task, handoff or review against its template, and the rules across them: every statement carried by a task, no two tasks that can run together naming the same file |
+| `check <file>` | a large change's spec, plan, task, handoff or review against its template, and the rules across them: every statement carried by a task, no two tasks that can run together naming the same file |
 | `next [<task>] [--resume]` | the build: it closes a returned run, takes every step that is due and prints each brief |
 | `log gate …`, `log fixup …` | what the session decides or the user answered: the plan's gate, an amendment, a task at its cap, a fix-up. The first two copy what was approved |
 | `done` | the done rule, in a fresh worktree of the change branch's tip |
@@ -156,7 +159,8 @@ is one branch, one commit and one reviewer, which prose carries.
 - **When an agent returns**, `next` checks the file it wrote and sends a
   failing one back to the same agent. It then runs `git status` on the
   user's checkout and on the task's worktree and holds the task on anything
-  unexpected, so a stray write is caught loudly.
+  uncommitted it did not expect. A stray commit on the change's branch, or a
+  write to a file git ignores, it does not see.
 - **A cut-off session.** `next --resume` starts a round that was cut off
   again and never repairs it: its worktree is discarded, its record removed
   and its branch reset to the commit the run started from. A round cut off
@@ -172,9 +176,11 @@ is one branch, one commit and one reviewer, which prose carries.
   twin, `bin/audectra-change.ps1`, does the same from PowerShell, which
   would otherwise hand the extensionless launcher to Windows to open and
   wait on a dialog nobody sees.
-- **Templates own the shapes.** Each record's shape has one owner in
+- **Templates own the shapes.** A record the engine checks, and the spec and
+  the result of every change, has the one owner of its shape in
   `templates/`. A skill or a brief names it by path and never restates it,
-  and `check` parses the same file. (3)
+  and `check` parses the same file. A small change's `plan.md` is a few lines
+  that `open` describes. (3)
 
 ## Records (3, 4)
 
@@ -228,8 +234,8 @@ as unproven. (5, 9)
 ## No hooks (8)
 
 In a large build `next` checks the user's checkout and the worktree after
-each agent returns, however a stray write was made, and starts only from a
-clean tree, so no work of the user's can be lost. A PreToolUse guard could
+each agent returns, whether an edit or the shell wrote there, and starts only
+from a clean tree, so there is no uncommitted work of the user's to lose. A PreToolUse guard could
 not be scoped to the plugin's agents and would not see the shell.
 
 ## Not taken

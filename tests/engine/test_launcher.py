@@ -25,7 +25,7 @@ class LauncherCase(RepositoryCase):
                    "---\ntier: low\nfiles: [src/b.cs]\n---\n")
 
     def launch(self, *args, env=None):
-        """The launcher run through bash, as a skill's load-time line does."""
+        """The launcher run through bash, as a skill's calls do."""
         return completed(subprocess.run([BASH, LAUNCHER, *args], cwd=self.repository, capture_output=True, env=env))
 
     def fake_python(self, name, script):
