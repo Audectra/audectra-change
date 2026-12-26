@@ -62,7 +62,7 @@ def run(args):
     if left:
         raise Stop(f"the done rule's worktree {left} is left from an earlier run and cannot be removed; "
                    "close what holds a file in it, then run done again", 1)
-    made = run_git(root, "worktree", "add", "-q", "--detach", path, f"refs/heads/{change.name}")
+    made = run_git(root, "worktree", "add", "-q", "--detach", path, f"refs/heads/{change.branch}")
     if made.code:
         raise Stop(f"cannot make the worktree {path}: {' '.join(made.error)}", 1)
 

@@ -340,7 +340,7 @@ class ReadRecordTests(SampleCase):
 
         # Assert
         shown = self.shown(change, "spec.md")
-        self.assertEqual(result.lines, [f"{shown}:28: statement 'größe' is not a number", f"{shown}: 1 error"])
+        self.assertEqual(result.lines, [f"{shown}:29: statement 'größe' is not a number", f"{shown}: 1 error"])
 
 
 class ReadSectionTableTests(SampleCase):
@@ -355,7 +355,7 @@ class ReadSectionTableTests(SampleCase):
 
         # Assert
         shown = self.shown(change, "spec.md")
-        self.assertEqual(result.lines, [f"{shown}:27: statement '1|2' is not a number", f"{shown}: 1 error"])
+        self.assertEqual(result.lines, [f"{shown}:28: statement '1|2' is not a number", f"{shown}: 1 error"])
 
 
 def replace_once(text, old, new):

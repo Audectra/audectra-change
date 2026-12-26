@@ -82,8 +82,13 @@ session is quicker.
 
 ## Where the records are
 
-In `.audectra/changes/<name>/` in your checkout, ignored by git. A session
-that is cut off is taken up from there by the next one.
+In `.audectra/changes/<yyyymmdd>-<name>/` in your checkout, dated the day the
+change started and ignored by git. A session that is cut off is taken up from
+there by the next one.
+
+The branch is `feature/<name>`, for a bug `bugfix/<name>`. A rule for branch
+names in the repository's `AGENTS.md` or `CLAUDE.md`, or in your own
+`CLAUDE.md`, replaces that.
 
 To keep the spec and the result of every change, name a place in your
 `CLAUDE.md` or the repository's `AGENTS.md`, for example:
@@ -130,10 +135,6 @@ By approach, whatever else you use:
 
 It needs Git, on Windows Git for Windows with its bash, and for a large
 change Python 3.10 or later.
-
-**Coming from 0.1.0:** finish an open change with 0.1.0 before you update.
-Version 0.2.0 does not take up changes from `docs/changes/`; the folders
-there stay as they are.
 
 ## For contributors
 

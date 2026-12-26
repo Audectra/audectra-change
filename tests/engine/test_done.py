@@ -85,7 +85,7 @@ class DoneTests(RepositoryCase):
     def test_done_leftover_done_worktree_starts_a_fresh_one(self):
         # Arrange
         change = self.new_change(done_rule=("| check | if [ -f stale.txt ]; then exit 6; else exit 0; fi |",))
-        git(self.repository, "worktree", "add", "-q", "--detach", str(change.worktree("done")), "export")
+        git(self.repository, "worktree", "add", "-q", "--detach", str(change.worktree("done")), "feature/export")
         write_file(change.worktree("done"), "stale.txt", "from a run cut off")
 
         # Act

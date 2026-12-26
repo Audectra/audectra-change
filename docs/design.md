@@ -184,8 +184,8 @@ is one branch, one commit and one reviewer, which prose carries.
 
 ## Records (3, 4)
 
-In the user's checkout, under `.audectra/changes/<name>/`, `<name>` being
-also the change's branch:
+In the user's checkout, under `.audectra/changes/<yyyymmdd>-<name>/`, dated
+the day the change starts, so the folders sort by it:
 
 ```text
 spec.md        the draft: request, goal, design, statements, decisions
@@ -203,13 +203,18 @@ worktrees/     the engine's worktrees
 Two task ids are reserved: `integration`, the review of the whole branch,
 and `fixup`.
 
+- **The branch** is recorded in `spec.md`, not told by the folder: branch
+  names follow the repository's rule, else the user's, else `feature/<name>`
+  or `bugfix/<name>`. The engine finds the change by the spec that names the
+  current branch, the newest where a name was used again.
 - `.audectra/changes/` holds its own `.gitignore`, so git never sees the
   records and the log holds only the user's work. The rest of `.audectra/`
   is free for other plugins.
 - **A named place.** A line in the user's `CLAUDE.md` or the repository's
   `AGENTS.md` can name a place to keep them. Close then copies `spec.md` and
-  `result.md` there, into the change's commit where that place is in the
-  repository. Without one, nothing is copied and nothing is asked.
+  `result.md` there, in a folder of the same name unless the place's own
+  instructions name its folders, and into the change's commit where that place
+  is in the repository. Without one, nothing is copied and nothing is asked.
 - Nothing records *what* the product does; the tests own that.
 
 ## Text an agent reads

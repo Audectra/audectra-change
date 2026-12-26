@@ -1,12 +1,14 @@
 """Where the repository and a change's records are."""
 
 import os
+import re
 from dataclasses import dataclass
 
 from core import Stop, join
 from git import run_git
+from records import RECORDS, read_record
 
-RECORDS = ".audectra/changes"
+DATED = re.compile(r"[0-9]{8}-.+")
 
 
 def repository_root():
@@ -15,19 +17,6 @@ def repository_root():
     if result.code:
         raise Stop(f"not a git repository: {here}")
     return os.path.abspath(result.output[0])
-
-
-def change_folder_of(path):
-    """The change folder a record sits in: the directory right under
-    .audectra/changes/ among the record's parents."""
-    directory = os.path.dirname(path)
-    while True:
-        parent = os.path.dirname(directory)
-        if parent == directory:
-            return None
-        if parent.replace("\\", "/").endswith(f"/{RECORDS}"):
-            return directory
-        directory = parent
 
 
 def current_branch(root):
@@ -39,16 +28,30 @@ def current_branch(root):
 
 @dataclass
 class Change:
+    """name is its folder's; branch is where its work goes."""
     root: str
     name: str
+    branch: str
     folder: str
 
 
+def branch_of(folder):
+    """The branch the change's spec names. A spec that names none is on the
+    branch named as its folder, as before folders were dated."""
+    spec = join(folder, "spec.md")
+    named = read_record(spec).frontmatter.get("branch") if os.path.isfile(spec) else None
+    return named or os.path.basename(folder)
+
+
 def open_change(root):
-    """The change being built: the records folder named as the current
-    branch."""
-    name = current_branch(root)
-    folder = join(root, RECORDS, name)
-    if not os.path.isdir(folder):
-        raise Stop(f"no change on branch {name}: there is no {RECORDS}/{name}/")
-    return Change(root, name, folder)
+    """The change being built: the one whose spec names the current branch,
+    and the newest of them where a branch name was used again."""
+    branch = current_branch(root)
+    records = join(root, RECORDS)
+    names = os.listdir(records) if os.path.isdir(records) else []
+    found = [name for name in names
+             if os.path.isdir(join(records, name)) and branch_of(join(records, name)) == branch]
+    if not found:
+        raise Stop(f"no change on branch {branch}: no spec.md under {RECORDS}/ names it")
+    name = max(found, key=lambda name: (bool(DATED.fullmatch(name)), name))
+    return Change(root, name, branch, join(records, name))

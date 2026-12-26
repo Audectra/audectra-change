@@ -104,7 +104,7 @@ HOLD_TODO = {
         f"in {build.worktree(task)} reset the branch to {build.state(task).last_run.fields.get('commit', '')}, "
         f"then run next {task}"),
     "conflict": lambda build, task: (
-        f"in {build.worktree(task)} merge {build.change.name} into {task_branch(build.change, task)}, "
+        f"in {build.worktree(task)} merge {build.change.branch} into {task_branch(build.change, task)}, "
         f"resolve it and commit there, then run next {task}"),
     "commit-refused": lambda build, task: (
         f"correct the message in {handoff_path(build.change, task, last_handoff(build.change, task))}, or commit a fix on "
@@ -148,10 +148,10 @@ def new_task_worktree(build, task, at=None):
     if remove_worktree(root, path):
         return None
     if task == "integration":
-        arguments = ["worktree", "add", "-q", "--detach", path, at or f"refs/heads/{build.change.name}"]
+        arguments = ["worktree", "add", "-q", "--detach", path, at or f"refs/heads/{build.change.branch}"]
     else:
         if run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").code:
-            check_git(root, "branch", branch, f"refs/heads/{build.change.name}")
+            check_git(root, "branch", branch, f"refs/heads/{build.change.branch}")
         arguments = ["worktree", "add", "-q", path, branch]
     return None if run_git(root, *arguments).code else path
 
@@ -297,7 +297,7 @@ def squash_task(build, task):
     root = build.change.root
     branch = task_branch(build.change, task)
     if run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").code:
-        raise Stop(f"the branch {branch} is gone, and its work is not on {build.change.name}")
+        raise Stop(f"the branch {branch} is gone, and its work is not on {build.change.branch}")
     path = new_task_worktree(build, task)
     if not path:
         set_task_hold(build, task, f"the worktree {build.worktree(task)} cannot be made", "worktree-unmade")
@@ -307,7 +307,7 @@ def squash_task(build, task):
         set_task_hold(build, task, f"the worktree holds what is not committed: {', '.join(line[3:] for line in left)}",
                       "worktree-dirty")
         return None
-    tip = check_git(root, "rev-parse", f"refs/heads/{build.change.name}").output[0]
+    tip = check_git(root, "rev-parse", f"refs/heads/{build.change.branch}").output[0]
     # The tip is merged into the work, not the work into the tip: the files
     # in the worktree stay, and on Windows one held open could not change.
     # The merge commit is dropped by the reset, so only the commit after it
@@ -318,7 +318,7 @@ def squash_task(build, task):
         conflicts = run_git(path, "diff", "--name-only", "--diff-filter=U").output
         leave_squash(build, task)
         if not conflicts:
-            raise Stop(f"merging {build.change.name} into the work of {branch} failed: {' '.join(merge.error + merge.output)}")
+            raise Stop(f"merging {build.change.branch} into the work of {branch} failed: {' '.join(merge.error + merge.output)}")
         set_task_hold(build, task, f"merging {branch} conflicts in {', '.join(conflicts)}", "conflict")
         return None
     check_git(path, "reset", "-q", "--soft", tip)

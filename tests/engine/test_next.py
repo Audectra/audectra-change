@@ -127,7 +127,7 @@ class NextThroughTheTasksTests(NextCase):
         self.assertIn("  read, in the user's checkout:", result.lines)
         self.assertEqual(len([line for line in result.lines if line.startswith("start")]), 1)
         self.assertEqual(result.code, 0)
-        self.assertEqual(git(worktree, "branch", "--show-current").strip(), "change/export/csv")
+        self.assertEqual(git(worktree, "branch", "--show-current").strip(), "change/20261226-export/csv")
         run = read_log(self.change.folder)[-1]
         self.assertEqual(f"{run.event} {run.task} {run.fields['agent']} {run.fields['tier']} {run.fields['round']}",
                          "run csv implementer standard 1")
@@ -142,7 +142,7 @@ class NextThroughTheTasksTests(NextCase):
 
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:implementer csv round 1")
-        self.assertEqual(git(worktree, "branch", "--show-current").strip(), "change/export/csv")
+        self.assertEqual(git(worktree, "branch", "--show-current").strip(), "change/20261226-export/csv")
 
     def test_next_implementer_returned_starts_the_reviewer(self):
         # Arrange
@@ -159,7 +159,7 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertEqual(result.lines[0], "start audectra-change:reviewer csv round 1")
         self.assertIn(f"    {records / 'handoff-1.md'}", result.lines)
-        self.assertIn(f"  review: commit {head_commit(worktree)} on change/export/csv, against its start commit {start}",
+        self.assertIn(f"  review: commit {head_commit(worktree)} on change/20261226-export/csv, against its start commit {start}",
                       result.lines)
         self.assertIn(f"  write: {records / 'review-1.md'}, from {template}, with reviewed: {head_commit(worktree)}; "
                       "change nothing else", result.lines)
@@ -197,7 +197,7 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertEqual(result.lines[0:2], ["merged csv", "start audectra-change:senior-implementer size round 1"])
         self.assertFalse((self.change.worktree("csv")).exists())
-        self.assertEqual(git_lines(self.repository, "branch", "--list", "change/export/csv"), [])
+        self.assertEqual(git_lines(self.repository, "branch", "--list", "change/20261226-export/csv"), [])
         self.assertTrue((self.repository / "src" / "csv.ps1").exists())
         self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
 
@@ -297,7 +297,7 @@ class NextThroughTheTasksTests(NextCase):
         result = self.engine("next", "csv")
 
         # Assert
-        self.assertEqual(result.lines[0], "hold csv: merging change/export/csv conflicts in src/csv.ps1")
+        self.assertEqual(result.lines[0], "hold csv: merging change/20261226-export/csv conflicts in src/csv.ps1")
         self.assertEqual(head_commit(self.repository), before)
         self.assertEqual(git_lines(self.repository, "status", "--porcelain"), [])
 
@@ -359,7 +359,7 @@ class NextThroughTheTasksTests(NextCase):
         self.conflicting_approval()
         self.engine("next", "csv")
         worktree = self.change.worktree("csv")
-        git(worktree, "merge", "-q", "export", check=False)
+        git(worktree, "merge", "-q", "feature/export", check=False)
         write_file(worktree, "src/csv.ps1", "# both\n")
         commit_all(worktree, "resolve")
         self.engine("next", "--resume")
@@ -385,8 +385,8 @@ class NextThroughTheTasksTests(NextCase):
 
         # Assert
         self.assertEqual(held.lines[0:2], [
-            "hold csv: the worktree .audectra/changes/export/worktrees/csv cannot be made",
-            "  make room for .audectra/changes/export/worktrees/csv, then run next csv",
+            "hold csv: the worktree .audectra/changes/20261226-export/worktrees/csv cannot be made",
+            "  make room for .audectra/changes/20261226-export/worktrees/csv, then run next csv",
         ])
         self.assertEqual(result.lines[0], "start audectra-change:implementer csv round 1")
 
@@ -407,7 +407,7 @@ class NextThroughTheTasksTests(NextCase):
         # Assert
         self.assertRegex(result.lines[0], r"^hold csv: the task branch moved during its review")
         self.assertEqual(result.lines[1],
-                         f"  in .audectra/changes/export/worktrees/csv reset the branch to {reviewed}, "
+                         f"  in .audectra/changes/20261226-export/worktrees/csv reset the branch to {reviewed}, "
                          "then run next csv")
         self.assertFalse((self.repository / "src" / "csv.ps1").exists())
 
@@ -526,7 +526,7 @@ class NextResumeTests(NextCase):
         super().setUp()
         self.engine_ok("log", "gate", "gate=plan")
         self.engine("next")
-        self.started = git(self.repository, "rev-parse", "change/export/csv").strip()
+        self.started = git(self.repository, "rev-parse", "change/20261226-export/csv").strip()
 
     def test_next_resume_cut_off_implementer_restarts_the_round_from_its_commit(self):
         # Arrange
@@ -543,7 +543,7 @@ class NextResumeTests(NextCase):
                          f"restarted implementer csv round 1 from {self.started[:7]}; the cut-off run's work is dropped")
         self.assertEqual(result.lines[1], "start audectra-change:implementer csv round 1")
         self.assertEqual(self.events(self.change)[-2:], ["restart csv", "run csv"])
-        self.assertEqual(git(self.repository, "rev-parse", "change/export/csv").strip(), self.started)
+        self.assertEqual(git(self.repository, "rev-parse", "change/20261226-export/csv").strip(), self.started)
         self.assertFalse((worktree / "scratch.txt").exists())
 
     def test_next_resume_unanswered_amendment_restarts_the_round_only_after_its_yes(self):
@@ -645,8 +645,8 @@ class NextResumeTests(NextCase):
 
         # Assert
         self.assertEqual(result.lines, [
-            "hold csv: merging change/export/csv conflicts in src/csv.ps1",
-            "  in .audectra/changes/export/worktrees/csv merge export into change/export/csv, resolve it and commit there, "
+            "hold csv: merging change/20261226-export/csv conflicts in src/csv.ps1",
+            "  in .audectra/changes/20261226-export/worktrees/csv merge feature/export into change/20261226-export/csv, resolve it and commit there, "
             "then run next csv",
         ])
         self.assertEqual(result.code, 1)

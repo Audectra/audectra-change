@@ -180,7 +180,7 @@ def new_repository(path):
 @dataclass
 class Change:
     root: Path
-    name: str
+    branch: str
     folder: Path
 
     @property
@@ -195,6 +195,7 @@ SPEC_MD = """---
 kind: feature
 work-item:
 size: large
+branch: feature/export
 base: main 0123abc
 ---
 
@@ -254,14 +255,14 @@ class RepositoryCase(unittest.TestCase):
             raise AssertionError(f"audectra-change {' '.join(args)} exited {result.code}: {result.stderr}")
         return result
 
-    def change_folder(self, name="export"):
+    def change_folder(self, name="20261226-export"):
         return self.repository / ".audectra" / "changes" / name
 
-    def new_change(self, name="export", done_rule=("| check | exit 0 |",)):
+    def new_change(self, branch="feature/export", done_rule=("| check | exit 0 |",)):
         """A change on its branch with two tasks, csv and then size, its spec
         approved and its plan not: where the plan's gate starts from."""
-        git(self.repository, "switch", "-q", "-c", name)
-        folder = self.change_folder(name)
+        git(self.repository, "switch", "-q", "-c", branch)
+        folder = self.change_folder()
         write_file(self.repository, ".audectra/changes/.gitignore", "*\n")
         write_file(folder, "spec.md", SPEC_MD)
         write_file(folder, "approved.md", SPEC_MD)
@@ -270,7 +271,7 @@ class RepositoryCase(unittest.TestCase):
                    "---\ntier: standard\nafter: []\nstatements: [1]\nfiles: [src/csv.ps1]\nretires: []\n---\n")
         write_file(folder, "tasks/size/task.md",
                    "---\ntier: high\nafter: [csv]\nstatements: [2]\nfiles: [src/size.ps1]\nretires: []\n---\n")
-        return Change(self.repository, name, folder)
+        return Change(self.repository, branch, folder)
 
     def events(self, change):
         return [f"{entry.event} {entry.task}" for entry in read_log(change.folder)]

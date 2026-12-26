@@ -36,7 +36,7 @@ def review_subject(change, task, commit):
     if task == "integration":
         base = read_record(approved_path(change, "spec.md")).frontmatter.get("base")
         return f"the change branch at commit {commit}, every task together, against its base {base}"
-    start = check_git(change.root, "merge-base", f"refs/heads/{change.name}", commit).output[0]
+    start = check_git(change.root, "merge-base", f"refs/heads/{change.branch}", commit).output[0]
     return f"commit {commit} on {task_branch(change, task)}, against its start commit {start}"
 
 

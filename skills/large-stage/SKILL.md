@@ -11,17 +11,16 @@ You are the session. The spec is approved and one run cannot carry it. You
 plan and drive; you write none of its code. The records and how you ask are
 as `audectra-change:open` says.
 
-**Taking one up**, on the change's branch: where the records hold no
-`approved/plan.md`, the plan has no yes, and you go on at Plan. Otherwise
+**Taking one up**, on the branch its `spec.md` names: where the records hold
+no `approved/plan.md`, the plan has no yes, and you go on at Plan. Otherwise
 run `audectra-change next --resume`, which knows where the build stands.
 
 ## Plan
 
 The user's checkout is clean while a large change is built: ask them to
 put their own work away first, committed on another branch or stashed, never
-on the change's. Create the branch, named as
-the records' folder, from the spec's base, unless it exists. Write `plan.md`
-from `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
+on the change's. Create the branch the spec names from its base, unless it
+exists. Write `plan.md` from `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`:
 
 - **Done rule**: the repository's own commands that prove the change done in
   a fresh checkout, setups and checks, the full suite among them. They run

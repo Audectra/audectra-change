@@ -1,6 +1,6 @@
 {
   "name": "audectra-change",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Takes one engineering change from a sentence to a reviewed branch in one session. The user approves a written spec that a fresh agent has reviewed, and a fresh reviewer reads the code. The session builds a small change itself and leaves one commit; a large one is split across several agents, driven by an engine.",
   "license": "MIT",
   "author": {

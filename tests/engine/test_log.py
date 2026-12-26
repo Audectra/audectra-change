@@ -1,6 +1,7 @@
 import subprocess
 
-from helpers import RepositoryCase, engine_command, read_file, read_log, update_file
+from helpers import (SPEC_MD, RepositoryCase, engine_command, git, read_file, read_log, remove_tree, update_file,
+                     write_file)
 
 
 class LogTests(RepositoryCase):
@@ -67,13 +68,46 @@ class LogTests(RepositoryCase):
 
     def test_log_branch_without_records_refuses(self):
         # Arrange
-        self.change.folder.rename(self.change.folder.parent / "other")
+        update_file(self.change.folder, "spec.md", "branch: feature/export", "branch: feature/other")
 
         # Act
         result = self.engine("log", "gate", "gate=plan")
 
         # Assert
-        self.assertIn("no change on branch export", result.message)
+        self.assertIn("no change on branch feature/export", result.message)
+
+    def test_log_works_on_the_change_whose_spec_names_the_branch(self):
+        cases = [
+            ("same_name_other_branch", "20261227-export", "branch: bugfix/export", "20261226-export"),
+            ("branch_used_again", "20261227-export", "branch: feature/export", "20261227-export"),
+            ("folder_that_says_nothing_of_the_branch", "20261227-abc-12", "branch: feature/export", "20261227-abc-12"),
+        ]
+        for condition, other, branch_line, expected in cases:
+            with self.subTest(condition):
+                # Arrange
+                folder = self.change_folder(other)
+                write_file(folder, "spec.md", SPEC_MD.replace("branch: feature/export", branch_line))
+                before = {name: len(read_log(self.change_folder(name))) for name in (other, "20261226-export")}
+
+                # Act
+                self.engine_ok("log", "fixup", "what=it exports")
+
+                # Assert
+                written = [name for name, count in before.items() if len(read_log(self.change_folder(name))) > count]
+                self.assertEqual(written, [expected])
+                remove_tree(folder)
+
+    def test_log_spec_without_a_branch_is_found_by_its_folders_name(self):
+        # Arrange
+        update_file(self.change.folder, "spec.md", "branch: feature/export\n", "")
+        folder = self.change.folder.rename(self.change_folder("export"))
+        git(self.repository, "switch", "-q", "-c", "export")
+
+        # Act
+        self.engine_ok("log", "fixup", "what=it exports")
+
+        # Assert
+        self.assertEqual([entry.event for entry in read_log(folder)], ["fixup"])
 
     def test_log_fixup_text_with_spaces_and_an_equals_sign_reads_back_whole(self):
         # Arrange

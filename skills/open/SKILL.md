@@ -9,10 +9,18 @@ You are the session. The user's request, where they gave one: $ARGUMENTS
 
 ## The records
 
-A change's files live in `.audectra/changes/<name>/` at the root of the
-user's checkout, `<name>` in lowercase-kebab and also the change's branch.
+A change's files live in `.audectra/changes/<yyyymmdd>-<name>/` at the root
+of the user's checkout, `<records>` below: the day the change starts, then
+its name in lowercase-kebab. A new change never takes a folder that is
+already there: git ignores the records, so what it overwrites is lost.
 Before the first one, write `.audectra/changes/.gitignore` holding `*`: the
 records are never committed from there.
+
+**The branch** is `feature/<name>`, for a bug `bugfix/<name>`. A rule for
+branch names in the repository's `AGENTS.md` or `CLAUDE.md` comes before
+that, and where it has none, one in the user's `CLAUDE.md`. `branch:` in
+`spec.md` records it, since the folder does not tell it; a spike's stays
+empty. An older spec without that line is on the branch named as its folder.
 
 `spec.md` is the draft, `approved.md` its copy as the user approved it,
 `plan.md` the plan, `review-<n>.md` each code review, and `result.md` the
@@ -75,8 +83,8 @@ nothing.
 
 Write `spec.md` from `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`, with the
 request word for word, a work item's text where it came from one, and in the
-frontmatter the kind, the size you expect, `small` or `large`, and the base:
-the branch and commit the change starts from.
+frontmatter the kind, the size you expect, `small` or `large`, the change's
+branch, and the base: the branch and commit the change starts from.
 
 Where the change writes text an agent reads, load
 `audectra-change:guideline-bar` too: its run on the old text comes before
@@ -114,7 +122,7 @@ comes back here at Close.
 
 No question. Write `plan.md` in a few lines:
 
-- the branch, and the start commit;
+- the start commit;
 - the change's own files, each listed before you first write to it, also
   later in the build;
 - the setup a fresh checkout needs, and the checks this diff can affect, as
@@ -127,21 +135,21 @@ them to commit it or put it away first.
 
 ## 5. Build and code review
 
-1. Create the branch and build what the spec says. A bug starts with its
-   test, run and seen to fail on the unfixed code; keep that output in
+1. Create the spec's branch and build what the spec says. A bug starts with
+   its test, run and seen to fail on the unfixed code; keep that output in
    `plan.md`. The code never names the change, its records or a statement's
    number: its next reader has none of them.
 2. Run the affected checks, all but the full suite.
 3. Commit, with a message to `audectra-change:commit-bar`. Where the change
    writes text an agent reads, make the run on the new text now.
 4. Make the reviewer's worktree with
-   `git worktree add --detach .audectra/changes/<name>/worktree <commit>`,
+   `git worktree add --detach <records>/worktree <commit>`,
    and start `audectra-change:reviewer` with these lines and nothing about
    how you built it: the worktree, the start commit and the commit under
    review, `approved.md`, the setup and the checks from `plan.md`, all but
    the full suite, for a bug the test that must fail without the fix, for
    agent text the two transcripts, and
-   `.audectra/changes/<name>/review-<n>.md` to write, all paths absolute.
+   `<records>/review-<n>.md` to write, all paths absolute.
    Once it returns, remove the worktree with
    `git worktree remove --force`; one a cut-off session left goes the same
    way first.
@@ -168,9 +176,10 @@ under For the user, and a finding you did not act on with your reason, goes
 in too: nobody else passes it on.
 
 Where the user's `CLAUDE.md` or the repository's `AGENTS.md` names a place
-for change records, copy `spec.md` and `result.md` there, in a folder of
-the change's name. Where that place is in the repository, amend the commit
-with them, a large change's last one; a spike has no commit, so leave them uncommitted and say so.
+for change records, copy `spec.md` and `result.md` there, in a folder named
+as `<records>` is, unless the instructions for that place say how its folders
+are named; undated folders already there are no such instruction. Where that
+place is in the repository, amend the commit with them, a large change's last one; a spike has no commit, so leave them uncommitted and say so.
 Where none is named, copy nothing and do not ask. The records' own
 `result.md` is written last, after that: it marks the change closed.
 

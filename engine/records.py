@@ -9,9 +9,9 @@ import re
 from dataclasses import dataclass, field
 
 from core import PLUGIN_ROOT, Stop, join
-from repository import change_folder_of
 from text import read_lines
 
+RECORDS = ".audectra/changes"
 FRONTMATTER = re.compile(r"([A-Za-z][\w-]*):[ \t]*(.*?)[ \t]*")
 FENCE = re.compile(r"\s*(```|~~~)")
 HEADING = re.compile(r"## (.+?)\s*")
@@ -62,6 +62,19 @@ class Table:
 class RecordError:
     line: int
     message: str
+
+
+def change_folder_of(path):
+    """The change folder a record sits in: the directory right under
+    .audectra/changes/ among the record's parents."""
+    directory = os.path.dirname(path)
+    while True:
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return None
+        if parent.replace("\\", "/").endswith(f"/{RECORDS}"):
+            return directory
+        directory = parent
 
 
 def read_record(path):
