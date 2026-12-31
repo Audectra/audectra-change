@@ -62,6 +62,11 @@ result, together in one dialog, each option saying what it does and what it
 trades off, your recommendation first. Research outside the repository
 waits for those answers: they can make it needless.
 
+- **What goes wrong while it is open** comes first in each question: the user
+  has not read what you have, and options alone do not say why it matters.
+- **A question whose need or options hang on another's answer** waits for the
+  next dialog. Asked beside it, it cannot be answered.
+
 ## The full test suite
 
 It runs at most once in a whole small change: after the review's fixes, as
@@ -99,7 +104,9 @@ changing a statement, hold it against every other one.
 
 ## 3. Approval
 
-Show the whole spec in your message, not a summary, with what its size
+Begin your message with the entries marked `Not asked:` under Decisions, word
+for word as they stand there: the user has met none of them. With none, say
+nothing about it. Then show the whole spec, not a summary, with what its size
 means: small, built by you as one commit, or large, built by several agents;
 and the base. End on one plain yes or no question, asked in
 the message itself, since a dialog would hide the spec. The user may name
@@ -156,9 +163,26 @@ them to commit it or put it away first.
 5. Check each finding in the code before you act on it, fix what holds, run
    the checks the fix can affect, and amend the commit; where it changed
    what an agent does on reading the text, repeat the run on the new text.
-   Only where a fix changed behaviour, a second, fresh reviewer reads the new
-   commit, with the first review named. What it still finds goes to the user.
-6. Where the plan has the full suite, run it now, once. A fix it asks for is
+   Prove each fix with a test seen failing without it or, where no test can
+   hold it, with the check that showed the fault.
+6. Ask about every change you would still recommend to what this change
+   built: from a review's For the user, a finding you did not act on, or your
+   own work. A recommendation that comes after the close reopens what the
+   user took for done. Note them under Progress, then ask once for all, each
+   with what it would change in the spec, so that one yes covers both. Build a
+   yes as you build a fix; a no goes into `result.md`. Work beyond this
+   change is named at the close, not asked. With nothing to recommend, ask
+   nothing.
+7. A second, fresh reviewer reads the commit, with the first review named,
+   only where something no reviewer has read does more than its finding or
+   the user's yes asked for, or would lose data or weaken security if it were
+   wrong, as with any finding about either: your own test holds only the
+   cases you thought of. It runs once, after the answer in 6, so that it
+   reads what a yes added too. Ask the user about what it still finds only
+   where leaving it would lose data or weaken security, or a statement does
+   not hold; name the rest at the close. Progress names what no reviewer
+   read.
+8. Where the plan has the full suite, run it now, once. A fix it asks for is
    made as in 5, and only what failed is run again.
 
 **A build that proves too big** for one run stops. Tell the user, and ask
@@ -168,10 +192,15 @@ change's own files, with its commit where there is one. Either way write `size: 
 
 ## 6. Close
 
+A large change first asks what step 6 of the build asks, without a note in
+`plan.md`, which the engine compares with its approved copy. A yes goes in as
+an amendment or a fix-up.
+
 Write `result.md` from `${CLAUDE_PLUGIN_ROOT}/templates/result.md`, for a
 reader who has only the diff; it is also the pull request's text. Its title
 reads like the commit's subject. It says what each statement became, what
-no run verified, and what the user should check by hand. What a review put
+no run verified, which fixes no reviewer read, and what the user should check
+by hand. What a review put
 under For the user, and a finding you did not act on with your reason, goes
 in too: nobody else passes it on.
 
@@ -183,19 +212,28 @@ place is in the repository, amend the commit with them, a large change's last on
 Where none is named, copy nothing and do not ask. The records' own
 `result.md` is written last, after that: it marks the change closed.
 
-Tell the user what was built, what is unverified, what to check, and the
-branch it is on. Never push: merging and pushing are theirs.
+Tell the user what was built, what is unverified, which fixes no reviewer
+read, what to check, and the branch it is on. End on one plain yes or no
+question that offers the branch's next step and names it exactly: merge it
+into its base, or push it and open a pull request. A rule in the repository's
+`AGENTS.md` or `CLAUDE.md`, then in the user's `CLAUDE.md`, decides which, and
+where pushing is forbidden you offer the merge alone; without a rule the
+repository's history does, and where that is unclear, offer the merge. Never
+merge or push without that yes, which covers this one step. One that does not
+go through cleanly you undo and report.
 
 **Feedback reopens the change** while its branch is unmerged: write
 the feedback into `plan.md` under Progress, for a large change as an
 amendment or a fix-up, then remove `result.md`, since a session cut off now
 leaves only the files. Go on from the phase the feedback touches, and amend the
-commit, or add one where the branch is already pushed.
+commit, or add one where the branch is already pushed. In a small
+change, step 7 of the build decides whether a fresh reviewer reads it, once
+per reopening.
 
 ## A spike
 
 Its spec holds the goal and the question, with what would be done
 differently on each answer. It takes the approval, and no spec review, plan,
-branch, commit or code review. Answer it in a scratch worktree under the
+branch, commit, code review or offer at the end. Answer it in a scratch worktree under the
 change's folder, removed afterwards with `git worktree remove --force`. `result.md` holds the answer under
 Built, with the evidence for it to `audectra-change:evidence-bar`.

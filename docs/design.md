@@ -35,6 +35,8 @@ and what drives the build, never whether it has a spec or a fresh review.
 | 12 | An unscoped second review pass does not converge: it found 18, 16 and 18 new rows in turn. Findings live in a file, and each says what would satisfy it. |
 | 13 | A process of one size is not used for small work. A request for a README took the version before this one 83 minutes, 11 question dialogs and 43 commits. The floor that caught the real defects is a statement, its test and a fresh review. |
 | 14 | A rule to reread a file is not followed: told to reread its spec, a session read it in the same call that wrote it. A second look comes from a fresh reader, or it does not happen. |
+| 15 | A review of a fix that did only what its finding asked finds little. In ten changes on real repositories half of the 20 code reviews were such repeats, or followed a small request after the close, and none of those found a blocker or a major; six of the ten first reviews did. |
+| 16 | A stop that comes too early or too late costs a second one. In the same changes a quarter of the questions were answered with a question, every branch was merged or pushed after its close, and three closed with a fix the session already recommended. |
 
 ## The workflow
 
@@ -57,7 +59,9 @@ carries a feature across several projects, and each task more costs an
 implementer and a reviewer. (9, 13)
 
 - **Spec.** The session reads the repository first, then asks in one dialog
-  what only the user can answer, starting with the goal. `spec.md` holds the
+  what only the user can answer, starting with the goal. Each question says
+  what goes wrong while it is open, and one that hangs on another's answer
+  waits for the next dialog. (16) `spec.md` holds the
   request, the goal, the design, the statements and the decisions that chose
   between alternatives.
   - A statement is one behaviour, numbered, with how it is checked.
@@ -74,7 +78,8 @@ implementer and a reviewer. (9, 13)
   reads once. (1, 12, 14)
 - **Approval.** The session shows the whole spec and its size in its
   message, and ends on one plain yes or no question: a dialog would hide
-  what the yes covers. The user can name the other size. On the yes the spec
+  what the yes covers. It begins with the choices it made alone, which the
+  spec's Decisions mark `Not asked:`. The user can name the other size. On the yes the spec
   is copied to `approved.md`; from then on a difference between the two is
   shown and asked before it is built. (2, 3)
 - **Plan, build and code review, small.** `plan.md` is a few lines: the
@@ -83,13 +88,21 @@ implementer and a reviewer. (9, 13)
   The reviewer works on that commit in a scratch worktree, reruns the checks
   and also reports what the diff holds that the spec does not cover, since
   whoever built it also had the conversation. Fixes amend the commit. A
-  second review runs only where a fix changed behaviour, and what it still
-  finds goes to the user. (1, 12, 13)
+  second review runs only where a fix does more than its finding asked for,
+  or where a wrong one would lose data or weaken security, and what it
+  still finds is asked about only where leaving it would lose data or weaken
+  security, or a statement does not hold, and is otherwise named at the
+  close; any other fix is proven by a test or a check, and
+  the close names it as not reviewed again. Before that review and the full
+  suite the session asks once about what it would still change in what it
+  built, so that one review reads the answer's work too. (1, 12, 13, 15, 16)
 - **Plan, build and code review, large.** The skill `large-stage` takes over
   after the approval, below.
 - **Close.** `result.md` says what was built, what is unverified and what
-  the user should check; it is also the pull request's text. Nothing is
-  pushed. Feedback reopens the change while its branch is unmerged.
+  the user should check; it is also the pull request's text. The session ends
+  by offering the branch's next step, a merge or a push with a pull request,
+  and takes it only on a yes. Feedback reopens the change while its branch is
+  unmerged; in a small change it is reviewed again by the same rule as a fix. (15, 16)
 
 A spike has a question for a spec. It takes the approval and no spec review,
 branch or code review; the session answers it in a scratch worktree, and
@@ -257,7 +270,8 @@ not be scoped to the plugin's agents and would not see the shell.
 | A living spec merged at close, or an ADR per decision | lesson 4 |
 | A gate after every phase | lesson 2 |
 | A PreToolUse guard on the agents' writes, a SubagentStop check of the returned file | lesson 8; `next` checks both |
-| A hook denying `git push` | the plugin never pushes |
+| A hook denying `git push` | the plugin pushes only on the user's yes at the close, which a hook would refuse too |
+| A fresh review of every fix and every request after the close | lesson 15 |
 | An agent per role (backend, frontend, devops) | they would differ only in knowledge, which a skill carries |
 | Evals as a guideline's proof | an eval loads no `AGENTS.md`, compares with no plugin rather than with the old text, and refuses a shell on Windows |
 | An engine in bash or PowerShell | no parser for the records and bash 3.2 on macOS; an install on Linux and macOS for the plugin alone |
@@ -266,6 +280,8 @@ not be scoped to the plugin's agents and would not see the shell.
 
 - **Records are in one clone only:** a deleted clone loses them, unless a
   place is named. No earlier change is searched for its decisions.
+- **A fix nobody reads again** can be wrong where its test is too: the close
+  names it, and the user can ask for a review.
 - **A small build is not proven to have used only the spec:** the session
   also has the conversation, and the reviewer has to catch the difference.
 - **One run each way for agent text** can mislead, since an agent varies
@@ -276,9 +292,8 @@ not be scoped to the plugin's agents and would not see the shell.
 
 ## Open points
 
-- **Not walked yet:** a spike, a change to text an agent reads, feedback on
-  a small change after its close, a second code review, a small build that
-  proves too big, and in a large build a conflict, a refusing hook and the
+- **Not walked yet:** a spike, a small build that proves too big, a merge or
+  push at the close that does not go through, and in a large build a conflict, a refusing hook and the
   cap. The engine's part of the last three has tests.
 - **A session may run the full suite while it writes the spec**, on code it
   has not changed. Both walks in a repository whose suite took minutes did,

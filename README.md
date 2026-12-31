@@ -32,19 +32,25 @@ It does not suit:
 takes up one you left open.
 
 1. **Spec.** The session reads the repository, then asks what only you can
-   answer, in one dialog. `spec.md` holds the goal, the design and numbered
+   answer, in one dialog, or a second where a question hangs on an answer.
+   `spec.md` holds the goal, the design and numbered
    statements, each one behaviour with how it is checked. A bug is
    reproduced and its root cause found first.
 2. **Spec review.** A fresh agent, the critic, reads the spec against your
    request and the repository, and the session settles what it finds.
-3. **Approval.** You see the whole spec, and whether the change is small or
+3. **Approval.** You see the choices the session made without asking you,
+   then the whole spec, and whether the change is small or
    large, and answer yes or no. You can name the other size.
 4. **Plan and build.** See below.
 5. **Code review.** A fresh reviewer gets the spec and the diff, not the
    conversation. It reruns the affected checks and each statement's test,
-   and reports what the diff holds that the spec does not cover.
+   and reports what the diff holds that the spec does not cover. A fix is
+   reviewed again only where it does more than was asked, or where a wrong
+   fix would lose data or weaken security. Before that, the session
+   asks about anything it would still change.
 6. **Close.** `result.md` says what was built, what is unverified and what
-   you should check. It is also the pull request's text.
+   you should check. It is also the pull request's text. The session ends by
+   offering to merge the branch, or to push it and open a pull request.
 
 | | Small, the default | Large |
 |---|---|---|
@@ -57,7 +63,7 @@ takes up one you left open.
 A **spike** answers a question instead: you approve the question, and
 `result.md` holds the answer and its evidence, with no branch.
 
-The plugin never pushes; merging and pushing are yours. In a small change
+The plugin merges or pushes only on your yes at the close. In a small change
 your own uncommitted files are left alone. A large one asks you to stash
 them or commit them on another branch first.
 
@@ -120,8 +126,9 @@ By approach, whatever else you use:
 - Review by the writer finds little. Here the spec and the code are each
   read by an agent that did not write them.
 - A question at every step trains you to click yes. Here a small
-  change asks once for answers and once for approval, with the whole spec
-  in view.
+  change asks for answers, usually once, and once for approval, with the
+  whole spec in view. It asks once more only for what it would still change,
+  and at the close offers the next step.
 - Hand-overs held in a conversation are lost with it. Here each is a file.
 - Workflow rules written only as prompt text drift. Here what several agents
   need coordinated is tested code.

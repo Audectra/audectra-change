@@ -77,3 +77,8 @@ A statement is one behaviour the delivered thing has, in the present tense.
 An answer that chose between alternatives: the question, what was chosen and
 what was turned down, in the user's words where they gave some. An answer
 that rejected nothing is not recorded.
+
+A choice the session made alone, and that the user would notice, stands here
+too, its question marked `Not asked:`. It is written down as it is made, also
+while a review's findings are settled: the approval begins with these, and a
+resumed session has them from nowhere else.

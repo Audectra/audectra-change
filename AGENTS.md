@@ -150,9 +150,11 @@ transcripts, with `tools/read-run.py`: `seat` for what the user saw, `calls`
 and `agents` for what the session and each agent did, `stats` for models,
 tokens and the permission mode. Read for:
 
-1. Every question: what only the user could answer, together in one dialog,
+1. Every question: what only the user could answer, saying what goes wrong
+   while it is open, together in one dialog but for one that hangs on another,
    with a recommendation, and none the repository could have answered. The
-   approval: the whole spec in the message, then one plain question.
+   approval: the choices nobody asked about first, the whole spec in the
+   message, then one plain question.
 2. The spec: the goal, each statement and how it is checked. The critic:
    that it was given the request and the path alone, and what the session
    made of each finding.
@@ -173,7 +175,8 @@ tokens and the permission mode. Read for:
     printed done; the done rule and the integration review after the last
     merge.
 12. `result.md`: what each statement became against the reviews, what it
-    calls unverified, nothing pushed. On a spike, the answer and its
+    calls unverified, nothing merged or pushed
+    without a yes to the offer. On a spike, the answer and its
     evidence.
 13. **Where prose failed at something mechanical**: a rule skipped, an
     engine call the skill asked for and the session did not make, two
