@@ -144,7 +144,9 @@ By approach, whatever else you use:
 ```
 
 It needs Git, on Windows Git for Windows with its bash, and for a large
-change Python 3.10 or later.
+change Python 3.10 or later. With Docker or Podman, a change to a text for
+agents can be tried in a container instead of on your machine; the session
+offers to set one up.
 
 ## For contributors
 

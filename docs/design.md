@@ -244,6 +244,16 @@ neither the records nor the new text can be found. The reviewer judges both
 transcripts and repeats neither. What the task did not exercise is reported
 as unproven. (5, 9)
 
+**Where such a run is made.** Its agent works alone with a shell, so a user
+with `docker` or `podman` is offered a container before the first run: there
+it reaches none of their files and loads none of their connectors. The offer
+costs one question per repository. The answer is kept in the project memory,
+and a line in an instruction file comes before it. The change's spec names
+the place, so both runs are made in the same one, and a place that fails is
+asked about, never replaced in silence. The plugin ships a `Dockerfile` to
+start from and no image, which would need a release for each version of Claude
+Code.
+
 ## Other functions
 
 - **Work items.** `open <id or link>`: the item's text is the request, and

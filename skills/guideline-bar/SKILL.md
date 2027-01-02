@@ -52,6 +52,26 @@ with the old text and with the new on one realistic task.
   a worktree inside the checkout it could read the records, which tell it
   the rule. A plugin's own text loads with `--plugin-dir <clone>`. Without
   `--setting-sources project` the user's own instructions load too.
+- **Where the runs are made** is settled before the first one, which waits for
+  the answer: a run already made on the user's machine cannot be taken back.
+  The first that applies:
+  1. what an instruction file names, the container or the host;
+  2. what the project memory names;
+  3. with `docker` or `podman` installed, what the user answers to the offer in
+     [container.md](container.md), asked with the spec's other questions where
+     they are still to come;
+  4. the host, with nothing said about it.
+- **No value from the container's `claude.env` is ever printed**: it holds the
+  user's token, and what a command prints stands in this session's transcript.
+  That the file is there is all to check; the short run shows whether the
+  token works.
+- **The spec names that place and the command**, and every run of the change
+  uses them, so that a difference comes from the text and not from the place.
+- **Where a run cannot be made there**, on the host too, say why and ask: put
+  it right, make all this change's runs in the other place, or leave the
+  change unproven. Take no other way without that answer, and no sub-agent of
+  the session in place of the run. An implementer leaves the run unmade and
+  says so in its handoff.
 - **The reviewer judges both transcripts** and repeats neither: whether the
   agent did what the change is for, where it had not before, and whether
   anything got worse. An agent varies from run to run, so a difference the
