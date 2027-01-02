@@ -59,7 +59,8 @@ none prints an error.
 
 **The gate.** Show `plan.md` and every `task.md` whole in your message, and
 where `spec.md` differs from `approved.md`, that difference. End on one
-plain yes or no question. On the yes, run
+plain yes or no question. On the yes, and after a second spec review where
+`audectra-change:open` asks for one, run
 `audectra-change log gate gate=plan`, which copies what was approved, then
 `audectra-change next`.
 
@@ -94,7 +95,8 @@ on every open point with the code in front of it.
 
 A change to the goal, a statement, a decision or the plan, whoever asks for
 it, is made in `spec.md`, `plan.md` or a `task.md`, never in their approved
-copies; only the gate's log line may change those. Run the checks, show the difference and ask. On the yes, run
+copies; only the gate's log line may change those. Run the checks, show the difference and ask. On the yes, and
+after a second spec review where `audectra-change:open` asks for one, run
 `audectra-change log gate gate=amendment`; on a no, put the approved copy
 back. Then `audectra-change next <task>` for each agent that returned
 meanwhile, or the call the `wait:` line names, or bare `next`.

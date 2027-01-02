@@ -109,13 +109,24 @@ for word as they stand there: the user has met none of them. With none, say
 nothing about it. Then show the whole spec, not a summary, with what its size
 means: small, built by you as one commit, or large, built by several agents;
 and the base. End on one plain yes or no question, asked in
-the message itself, since a dialog would hide the spec. The user may name
+the message itself, since a dialog would hide the spec. Where a yes starts
+a second spec review, below, say so before the question. The user may name
 the other size. Write it into the spec.
 
-On the yes, copy `spec.md` to `approved.md`. From here on, a change to the
+**A second spec review** follows the yes where something no critic has read
+changes how the design works: a part, a rule or a behaviour added, replaced
+or taken out. A value, a wording or a finding settled as it asked is none.
+It waits for the yes, so that one reading covers all the user added. Start a
+fresh critic as in 2 and settle its findings; where that changes the goal, a
+statement or a decision, show the difference and ask again; a no takes back
+only what settling them changed, and the earlier yes stands. Settling them
+starts no further review, only something new from the user does.
+
+After the yes, and that review where one is due, copy `spec.md` to
+`approved.md`. From here on, a change to the
 goal, a statement or a decision, whoever asks for it, is made in `spec.md`,
-shown as a difference and asked before it is built; on the yes, copy again,
-on a no, put `approved.md` back over `spec.md`. Once a large change's plan
+shown as a difference and asked before it is built; on the yes, the same
+rule decides on a review, then copy again; on a no, put `approved.md` back over `spec.md`. Once a large change's plan
 is approved, `audectra-change:large-stage` says how, and you copy nothing by
 hand: the engine would miss the change.
 

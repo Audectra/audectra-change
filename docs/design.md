@@ -75,11 +75,14 @@ implementer and a reviewer. (9, 13)
 - **Spec review.** The critic, a fresh agent, gets the request and the
   spec's path and nothing else, so it reads what the file says and not what
   the session meant. It judges the product described, never the file. It
-  reads once. (1, 12, 14)
+  reads once, and a fresh one reads again after the user's yes only where
+  the design changed since: the user's answers bring in parts nobody else
+  has read. Settling its findings starts no third. (1, 12, 14)
 - **Approval.** The session shows the whole spec and its size in its
   message, and ends on one plain yes or no question: a dialog would hide
   what the yes covers. It begins with the choices it made alone, which the
-  spec's Decisions mark `Not asked:`. The user can name the other size. On the yes the spec
+  spec's Decisions mark `Not asked:`. The user can name the other size. On the yes,
+  and after the second review where one is due, the spec
   is copied to `approved.md`; from then on a difference between the two is
   shown and asked before it is built. (2, 3)
 - **Plan, build and code review, small.** `plan.md` is a few lines: the

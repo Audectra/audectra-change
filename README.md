@@ -38,6 +38,8 @@ takes up one you left open.
    reproduced and its root cause found first.
 2. **Spec review.** A fresh agent, the critic, reads the spec against your
    request and the repository, and the session settles what it finds.
+   Where your answers then change the design, a second one reads it after
+   your yes, before anything is built.
 3. **Approval.** You see the choices the session made without asking you,
    then the whole spec, and whether the change is small or
    large, and answer yes or no. You can name the other size.
@@ -127,7 +129,8 @@ By approach, whatever else you use:
   read by an agent that did not write them.
 - A question at every step trains you to click yes. Here a small
   change asks for answers, usually once, and once for approval, with the
-  whole spec in view. It asks once more only for what it would still change,
+  whole spec in view. It asks again only where a second review of the spec
+  changes what you approved, and for what it would still change,
   and at the close offers the next step.
 - Hand-overs held in a conversation are lost with it. Here each is a file.
 - Workflow rules written only as prompt text drift. Here what several agents
