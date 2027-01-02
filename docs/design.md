@@ -68,6 +68,12 @@ implementer and a reviewer. (9, 13)
   - A gap that happens in real use, loses data or cannot be undone is
     settled in a statement. Where several come from one choice, the simpler
     design without it is looked for first.
+  - An existing design is judged as if it were proposed today; that it is
+    built or documented is a cost of changing it, never a reason for it.
+    Where a part the change modifies, reads from or writes to loses data, or
+    fails silently or open, the session asks whether the fix joins the
+    change, and one met after the approval is named at the close: a session
+    sees such a flaw and leaves it, because nobody asked for the fix.
   - A bug adds its reproduction and root cause; one whose reproduction shows
     the code doing what was intended is a feature.
   - A view has a sketch in text and every state it can reach.

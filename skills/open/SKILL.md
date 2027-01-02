@@ -67,6 +67,22 @@ waits for those answers: they can make it needless.
 - **A question whose need or options hang on another's answer** waits for the
   next dialog. Asked beside it, it cannot be answered.
 
+## Recommending
+
+What exists is judged as if it were proposed today: advice to keep, work
+around or change it says whether you would design it that way now. That it
+is built, documented or approved is a cost of changing it, named beside the
+advice and never a reason for the design. Where the two point different
+ways, the advice gives both options.
+
+Where a part the change modifies, reads from or writes to loses data, or
+fails silently or open, ask with the spec's questions whether its fix joins
+this change, with that advice and what the fix would cost: the user may not
+know that the flaw is there. A yes is specified like the rest of the
+change, a no is a decision. Look for such flaws in no other part. One met
+after the approval is named at the close, and a spike names it with its
+answer.
+
 ## The full test suite
 
 It runs at most once in a whole small change: after the review's fixes, as
